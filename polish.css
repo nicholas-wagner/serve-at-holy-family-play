@@ -43,7 +43,6 @@ fieldset{margin-top:15px}.role{border-color:#7a755b68;background:#18221b66;borde
 .answer{border-color:#84836775;background:linear-gradient(110deg,#303e32,#2a342b);font-size:13px}
 .answer.ch-guided{border-color:#c9ad74;background:linear-gradient(105deg,#68513663,#364033)}
 .answer:hover:not(:disabled){background:#3d4a38}
-.chapter-number{color:#ffeac2;background:#1c2b22;border:1px solid #9d8b5e85}
 .chapter-held{display:flex;gap:5px;align-items:center}
 .chapter-held.has-prop{gap:8px;padding:3px 6px;background:linear-gradient(100deg,#18241ccf,#27332a94);border:1px solid #8a815c66;border-radius:8px}
 .chapter-held.has-prop .held-icon{width:49px;height:39px;flex:none}
@@ -104,20 +103,12 @@ footer{color:#c3beab;border-top:1px solid #695d4359;padding-top:10px;gap:5px 18p
 .practice-settings summary{padding:9px;min-height:40px;cursor:pointer;color:#e2d0a8;font-size:12px;font-weight:680}
 .practice-settings-body{padding:0 9px 5px}
 .motion-row small,.motion-row strong{display:block}.motion-row small{font-size:11px;margin-top:3px;color:#d6c9a8}.motion-row input{flex:none}
-.practice-cue{background:linear-gradient(95deg,#1b2b23,#29352b);padding:11px 12px 8px;border-left:2px solid #dfbb7b;border-radius:0 8px 8px 0;margin:10px 0 7px}
-.practice-cue h2{margin:4px 0 3px;font-size:clamp(22px,2.8vw,34px)}
-.practice-cue .cue-overline{font-weight:740;font-size:10px;letter-spacing:.11em;color:#e5c590;margin:0}
-.practice-cue .cue-text{margin:0;font-size:13px;color:#f3e6ca}
-.practice-your-move{font-size:10px;font-weight:760;letter-spacing:.11em;color:#e5c590;margin:10px 0 -5px}
 .practice-demo{border-color:#b69c67;color:#fff0ce;background:#332e22;font-weight:700}
 #practiceTurn{margin-top:13px}
 @media(max-width:680px) and (orientation:portrait){
  .practice-grid{gap:5px}.practice-card{padding:4px;min-height:53px;gap:2px}.practice-icon{width:29px;height:32px}
- .practice-cue{padding:8px 8px 6px;margin:7px 0}
 }
-@media (orientation:landscape) and (max-height:540px){.practice-cue{padding:6px 8px}.practice-cue h2{font-size:23px}.practice-settings summary{min-height:35px;padding:7px}}
-.practice-your-move{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px}
-.practice-your-move .practice-demo{min-height:44px;padding:5px 8px;font-size:12px;letter-spacing:0}
+@media (orientation:landscape) and (max-height:540px){.practice-settings summary{min-height:35px;padding:7px}}
 .reverence-entry{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;text-align:left;color:#f5dfa9;border-color:#b39969;background:#322f26}
 .gesture-actions .answer{min-height:61px;padding:3px 9px}.gesture-icon{width:56px;height:51px;flex:none;background:#202a23;border:1px solid #9381565c;border-radius:7px}
 .gesture-actions strong,.gesture-caption{display:block}.gesture-caption{font-size:11px;color:#d9cbae;margin-top:3px}
@@ -155,3 +146,56 @@ footer{color:#c3beab;border-top:1px solid #695d4359;padding-top:10px;gap:5px 18p
 .discover-depth li{padding:4px 0;overflow-wrap:anywhere}
 .discover-depth a{display:inline-flex;align-items:center;min-height:44px;color:#cde6f5;text-underline-offset:3px}
 .discover-depth small{display:block;color:#ddd6c4}
+
+/* The station map uses numbers. Chapter choices show the object or a letter. */
+#sceneStatus:empty{display:none}
+.lesson-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.lesson-meta .eyebrow{text-transform:uppercase}
+.lesson-meta .cue-overline{color:#dcc9a1;font-size:11px;font-weight:650;letter-spacing:.05em;white-space:nowrap}
+.practice-cue{margin:14px 0 12px}
+.practice-cue h2{font-size:clamp(27px,2.8vw,37px);margin:0 0 6px}
+.practice-cue .cue-text{margin:0;font-size:15px;line-height:1.4;color:#efe8d5}
+.action-letter{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border:1px solid #aa9870;border-radius:5px;color:#ffebbe;background:#263329;font-size:12px;font-weight:750}
+.pin.action-pin .action-letter{border-radius:5px}
+.choice-icon{width:43px;height:35px;flex:none;object-fit:contain}
+.item-actions{grid-template-columns:repeat(auto-fit,minmax(min(72px,100%),1fr));align-items:stretch}
+.item-actions .answer{flex-direction:column;justify-content:flex-start;gap:3px;padding:7px 4px 10px;text-align:center;font-size:14px}
+.item-actions .choice-icon{width:80px;max-width:100%;height:60px}
+.item-actions .ch-guided{box-shadow:inset 0 0 0 1px #d9bc83}
+.chapter-actions .answer:disabled{opacity:.58}
+.map-items{position:absolute;z-index:4;display:grid;justify-items:center;padding:3px 4px 4px;background:#263329f5;color:#fff0d2;border:1px solid #cfb783;border-radius:8px;box-shadow:0 2px 8px #16170f66}
+.map-items::after{content:"";position:absolute;top:100%;left:var(--anchor);width:2px;height:13px;background:#f1d297;box-shadow:1px 0 #4c4837;pointer-events:none}
+.map-item-place{font-size:11px;font-weight:700;line-height:17px}
+.map-item-row{display:flex;gap:2px}
+.item-pin{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:1px solid #7d8168;border-radius:5px;background:#1c2922}
+.item-pin .choice-icon{width:38px;height:32px}
+.item-pin.current{border-color:#edd59f;background:#544b32}
+.item-pin:hover,.item-pin:focus-visible{background:#45503d}
+.item-pin:disabled{opacity:.5}
+.action-key{list-style:none;padding:0;display:grid;gap:5px}
+.action-key li{display:flex;align-items:center;gap:8px}
+.action-key .choice-icon{width:32px;height:27px}
+dl.station-key{grid-template-columns:max-content 1fr}
+.gesture-actions .gesture-icon{width:76px;height:68px}
+.girm-gesture canvas{width:78px;height:70px;max-width:100%;object-fit:contain}
+.gesture-closeup canvas{width:90px;height:80px;flex:none}
+.cruet-closeup canvas{width:118px;height:53px;flex:none}
+.chapter-closeup strong{font-size:14px}
+.chapter-closeup small{font-size:12px;line-height:1.35}
+#routeToggle[aria-pressed=true]{background:#514c34;color:#ffe3a3}
+@media(min-width:681px) and (max-width:900px) and (orientation:portrait){
+ body:is([data-view="chapter"],[data-view="run"]) .shell{grid-template-columns:1fr;gap:12px}
+ .map-return{display:inline-block}
+}
+@media(max-width:680px) and (orientation:portrait){
+ .view-tools .minor{min-width:44px;min-height:44px;font-size:11px}
+ .practice-cue{margin:10px 0}
+ .gesture-actions .gesture-icon{width:64px;height:57px}
+ .chapter-held.has-prop{width:fit-content;max-width:100%;padding-right:10px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .practice-cue{margin:7px 0}
+ .practice-cue h2{font-size:24px}
+ .practice-cue .cue-text{font-size:14px}
+ .item-actions .choice-icon{height:44px}
+}

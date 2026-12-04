@@ -1,5 +1,5 @@
 // Keep rendering and hit targets in the same 960 × 640 coordinate space.
-const sceneCamera={x:0,y:0,z:1,wantsFocus:false};
+const sceneCamera={x:0,y:0,z:1,wantsFocus:false,preference:null};
 function presentCamera(points, moving=false){
  const zoom=sceneCamera.wantsFocus&&!moving&&points.length>0;
  const W=960,H=640;

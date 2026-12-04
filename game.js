@@ -4,9 +4,18 @@ const KEYS=Object.keys(LOC);const uids=new Map(KEYS.map((k,i)=>[k,i+1]));
 const state={view:"home",role:"candles",mode:"guided",steps:[],idx:0,stage:"travel",attempts:[],visited:new Set(),candidate:0,keys:[],wrong:new Set(),answers:[],selected:null,tid:null};
 const pos={...WAY.back};let raf=0,moveSeq=0,node="back",visual={};
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+let showRoute=false;
+function setWalkRoute(path){
+ visual.routePath=path;
+ const toggle=$("#routeToggle");
+ toggle.hidden=path.length<2;
+ toggle.setAttribute("aria-pressed",String(showRoute));
+ set(toggle,showRoute?"Hide route":"Show route");
+}
 function resetScene(){
  Object.assign(pos,WAY.back);node="back";
  visual={lit:false,parkedCandle:false,prop:"",head:0,bow:0,knee:0,facing:"up",stride:0,phase:0,procession:false,priestFacing:"up",priestBow:0,priestKnee:0};
+ setWalkRoute([]);
 }
 const qaTrace={routes:[],actions:[],frames:[],bows:[]}; // Active only in the QA harness.
 const trace=(what)=>{if(testMode)qaTrace.actions.push(what);};
@@ -33,11 +42,13 @@ function record(){
 }
 function stop(){moveSeq++;cancelAnimationFrame(raf);clearTimeout(state.tid);}
 function art(){
- renderArt(pos.x,pos.y,{...visual,showPriest:state.view==="run"&&lesson()?.stage!=="Before Mass"});
+ renderArt(pos.x,pos.y,{...visual,showRoute,showPriest:state.view==="run"&&lesson()?.stage!=="Before Mass"});
 }
 function refreshCamera(){
  const chapterPlay=state.view==="chapter"&&typeof chapter!=="undefined"&&chapter?.screen==="play";
  const allowed=state.view==="run"||chapterPlay;
+ const detail=chapterPlay&&(currentCh().choices.every(isItemChoice)||currentCh().gesture||currentCh().id==="handles"||chapter.scene.gesture);
+ sceneCamera.wantsFocus=sceneCamera.preference??Boolean(detail);
  const btn=$("#viewCamera");
  btn.hidden=!allowed;
  btn.setAttribute("aria-pressed",String(sceneCamera.wantsFocus));
@@ -46,7 +57,7 @@ function refreshCamera(){
  if(allowed){
   const w={...pos,y:Math.max(0,pos.y-40)};
   if(chapterPlay){
-   moving=chapter.locked&&!chapter.demo?.ready;
+   moving=chapter.locked&&!chapter.demo?.ready&&!chapter.nextReverence;
    points=[w,pos,...currentCh().choices.map(({x,y})=>({x,y}))];
    if(currentCh().gesture){points.push(chapter.scene.reverenceTarget==="tabernacle"?{x:780,y:292}:{x:480,y:307});}
    if(chapter.scene.gesture&&chapter.scene.priestXY)points.push({...chapter.scene.priestXY,y:chapter.scene.priestXY.y-52});
@@ -55,6 +66,7 @@ function refreshCamera(){
    points=[w,pos,...state.keys.map(k=>LOC[k])];
   }
  }
+ if(allowed&&showRoute)points.push(...visual.routePath.map(k=>WAY[k]));
  presentCamera(points,moving);art();
 }
 const entrance=l=>["cent","xent"].includes(l.id);
@@ -70,7 +82,7 @@ function home(){
  drawVesselIcon($(".chapter-icon"),"chalice");
  const n=Object.values(saved).filter(x=>x&&typeof x.total==="number").length;
  set($("#homeProgress"),n?"Completed on this device: "+n+" of 2 assignments.":"No in-game account. Results stay on this device.");
- set($("#sceneStatus"),"REHEARSAL MAP");set($("#sceneMode"),"SANCTUARY");set($("#mapHelp"),"Tap a numbered station to explore");state.keys=["cred","altar","sac","aisle","back","gift","candle"];renderPins();art();
+ set($("#sceneStatus"),"REHEARSAL MAP");set($("#sceneMode"),"SANCTUARY");set($("#mapHelp"),"Tap a numbered station to explore");state.keys=["cred","altar","sac","aisle","back","gift","candle"];renderPins();
 }
 function start(role,mode){
  stop();state.role=role;state.mode=mode;state.steps=[...prep,...(role==="candles"?candles:cross),...after];state.view="run";state.idx=0;state.attempts=[];state.visited=new Set();resetScene();
@@ -80,7 +92,8 @@ function nextLesson(focus){
  const l=lesson();state.stage="travel";visual.head=visual.bow=visual.knee=visual.priestKnee=0;visual.procession=false;visual.priestFacing="up";visual.priestBow=0;visual.prop="";state.wrong=new Set();state.note="";state.hinted=false;state.errors=0;state.selected=null;state.candidate=0;
  state.keys=(state.mode==="guided"?[l.spot,...opposite[l.spot].slice(0,2)]:rng([l.spot,...opposite[l.spot].slice(0,2)]));
  state.answers=rng([l.right,...l.wrong]);
- render(focus);art();
+ setWalkRoute(state.mode==="guided"?routeThrough(node,approach(l.id,l.spot)):[]);
+ render(focus);
 }
 function placePins(){
  if(state.view==="chapter"){layoutChapterPins();return;}
@@ -98,6 +111,7 @@ function placePins(){
 }
 function renderPins(){
  document.body.dataset.view=state.view;
+ world.setAttribute("aria-label","Church training map. Use arrow keys or tap a numbered station.");
  refreshCamera();
  stationLayer.replaceChildren();
  state.keys.forEach((k,i)=>{const t=LOC[k];const b=btn(stationLayer,"","pin",()=>choosePlace(k,true));b.dataset.place=k;b.setAttribute("aria-label",t.name);b.title=t.name;
@@ -175,7 +189,7 @@ function focusVisible(el){
 }
 function choosePlace(k,fromMap=false){
  if(!LOC[k])return;
- if(state.view==="home"||state.view==="end"){state.selected=k;renderPins();set($("#mapHelp"),LOC[k].name+" · choose another station to explore");say(LOC[k].name);walk(k,()=>{});return;}
+ if(state.view==="home"||state.view==="end"){setWalkRoute(route(node,k));state.selected=k;renderPins();set($("#mapHelp"),LOC[k].name+" · choose another station to explore");say(LOC[k].name);walk(k,()=>{});return;}
  if(state.stage!=="travel")return;
  if(k!==lesson().spot){
   state.errors++;state.note="That isn’t the station for this cue. Read the cue and try another place.";
@@ -185,14 +199,15 @@ function choosePlace(k,fromMap=false){
   return;
  }
  const l=lesson();state.stage="moving";state.moveText=recession(l)?"Retrieving the "+roleProp()+" and walking to the center aisle…":"Walking to "+LOC[k].name+"…";
+ const stops=approach(l.id,k);setWalkRoute(routeThrough(node,stops));
  state.selected=k;state.visited.add(k);say(state.moveText);
  if(entrance(l))visual.prop=roleProp();
  if(["xpray","xlast"].includes(l.id))visual.prop="book";
  render(false);
- travel(approach(l.id,k),()=>{
+ travel(stops,()=>{
   if(recession(l)){visual.facing="up";visual.procession=true;trace("facing altar");}
   if(l.id==="tab-before")visual.facing="up";
-  state.stage="answer";state.note="";say("At "+LOC[k].name+". Choose what to do.");render(true);art();
+  state.stage="answer";state.note="";say("At "+LOC[k].name+". Choose what to do.");render(true);
   if(fromMap&&!dialog.open)focusVisible(panel.querySelector("h2"));
  },(to,i)=>{
   if(recession(l)&&i===1){visual.prop=roleProp();if(l.id==="cexit")visual.parkedCandle=false;trace("picked up "+visual.prop);art();}
@@ -208,7 +223,7 @@ function answer(a){
  if(l.id==="light"||l.id==="snuff"){visual.lit=l.id==="light";trace(visual.lit?"altar candles lit":"altar candles snuffed");}
  if(l.id==="cent"){visual.parkedCandle=true;trace("parked candle behind the ambo");}
  if(entrance(l)||l.id==="xprep"||l.id==="xclear")visual.prop="";
- const showCorrect=()=>{state.stage="correct";say("Correct. "+l.why);render(false);panel.querySelector(".primary")?.focus();art();};
+ const showCorrect=()=>{state.stage="correct";say("Correct. "+l.why);render(false);panel.querySelector(".primary")?.focus();};
  if(recession(l)){state.stage="bowing";render(false);animateBow(l,showCorrect);}
  else if(l.id==="tab-before"){state.stage="bowing";render(false);trace("right-knee genuflection before Mass");prayGesture("knee",showCorrect,{hold:true});}
  else showCorrect();
@@ -222,6 +237,7 @@ function next(){
  }
  const seats=state.role==="candles"?"leftChair":"chair";
  if(recession(l)){
+  setWalkRoute(route(node,"back"));
   state.stage="moving";state.moveText="Wait for the priest to turn, then lead the way to the rear…";say(state.moveText);render(false);
   function turn(){
    visual.head=visual.bow=visual.priestBow=0;visual.priestFacing="down";trace("priest turned");art();
@@ -231,8 +247,9 @@ function next(){
   turn();return;
  }
  if(entrance(l)||l.id==="peacec"||l.id==="stop"){
+  const stops=l.id==="stop"?["cred",seats]:[seats];setWalkRoute(routeThrough(node,stops));
   state.stage="moving";state.moveText=l.id==="stop"?"Returning the items, then walking back to the chair…":"Returning to the server chair…";render(false);
-  travel(l.id==="stop"?["cred",seats]:[seats],advance);return;
+  travel(stops,advance);return;
  }
  advance();
 }
@@ -251,18 +268,22 @@ function render(focus){
  else{
   add(panel,"div","task",LOC[l.spot].name);
   add(panel,"div","q",l.ask);
+  if(l.id==="stop")showStopCloseup(panel);
+  if(l.id==="cruet"&&(state.mode==="guided"||state.stage==="correct"))showCruetCloseup(panel,"wine");
   const choices=add(panel,"div","answers");
   state.answers.forEach(a=>{const b=btn(choices,a,"answer",()=>answer(a));if(state.wrong.has(a)){b.disabled=true;b.classList.add("retry");}if(state.stage==="correct"||state.stage==="bowing"){b.disabled=true;if(a===l.right)b.classList.add("good");}});
+  if(state.stage==="correct"&&(l.id==="tab-before"||recession(l)))showGestureCloseup(panel,l.id==="tab-before"?"knee":"head",visual.prop);
   if(state.note){const f=add(panel,"div",state.stage==="correct"||state.stage==="bowing"?"feedback":"feedback try",state.note);if(state.stage==="correct")add(f,"small","",l.id==="tab-before"?"General Instruction of the Roman Missal · 274":"Holy Family manual • p. "+l.page);}
   if(state.stage==="correct")btn(panel,state.idx===state.steps.length-1?"Finish rehearsal →":recession(l)?"Follow the priest to the rear →":"Next cue →","primary",next);
  }
  const tools=add(panel,"div","toolrow");
- if(state.mode==="independent"&&state.stage==="travel"&&!state.hinted)btn(tools,"Show location hint","minor",()=>{state.hinted=true;say("Hint: "+LOC[l.spot].name);render(true);});
+ if(state.mode==="independent"&&state.stage==="travel"&&!state.hinted)btn(tools,"Show location hint","minor",()=>{state.hinted=true;setWalkRoute(routeThrough(node,approach(l.id,l.spot)));say("Hint: "+LOC[l.spot].name);render(true);});
  if(state.stage==="correct"&&l.id==="tab-before")btn(tools,"Why genuflect here?","minor",()=>openDialog("discover","presence"));
  btn(tools,"Choose assignment","minor",()=>openDialog("leave"));
  if(focus&&!dialog.open){panel.scrollTop=0;h.focus({preventScroll:true});}
 }
 function renderEnd(){
+ setWalkRoute([]);
  panel.replaceChildren();state.keys=["cred","altar","sac","aisle","back","gift","candle"];renderPins();set($("#sceneStatus"),"REHEARSAL COMPLETE");set($("#mapHelp"),"Revisit a station or practice the other assignment");
  add(panel,"div","eyebrow",roleTitle().toUpperCase());const h=add(panel,"h2","","Rehearsal complete");h.tabIndex=-1;h.focus({preventScroll:true});
  const learned=state.attempts.filter(x=>x.retries||x.hint);const clean=state.attempts.length-learned.length;
@@ -278,7 +299,10 @@ function openDialog(which,question){
  if(which==="leave"){add(b,"p","","Unfinished progress in this rehearsal will be cleared. Completed assignments stay on this device.");
   btn(b,"Leave rehearsal","primary",()=>{dialog.close();home();$("#startBtn").focus();});}
  else if(which==="map"){add(b,"p","","The map is a simplified view from the pews. Station locations are approximate. As a server, always use the route your trainer shows you.");
-  const dl=add(b,"dl","");KEYS.forEach(k=>{add(dl,"dt","",String(uids.get(k)));add(dl,"dd","",LOC[k].name);});}
+  if(state.view==="chapter"&&chapter?.screen==="play"&&!currentCh().gesture&&!chapter.locked)showChapterKey(b);
+  add(b,"h3","","Numbered stations");
+  const dl=add(b,"dl","station-key");KEYS.forEach(k=>{add(dl,"dt","",String(uids.get(k)));add(dl,"dd","",LOC[k].name);});
+  add(b,"p","fine","Show route traces the planned or most recent walk along the aisles. The line stays visible when walking animation is off.");}
  else{const tabs=add(b,"div","tabs");const body=add(b,"div","");const options=[];
   const swap=(idx)=>{options.forEach((a,j)=>{a.classList.toggle("selected",j===idx);a.setAttribute("aria-pressed",String(j===idx));});body.replaceChildren();
    if(idx===0){const dl=add(body,"dl","");G.forEach(([a,z])=>{add(dl,"dt","",a);add(dl,"dd","",z);});}
@@ -320,9 +344,13 @@ function openDialog(which,question){
 }
 world.addEventListener("keydown",e=>{if(dialog.open||!state.keys.length)return;const i=state.keys.indexOf(document.activeElement?.dataset?.place);if(["ArrowRight","ArrowDown","ArrowLeft","ArrowUp"].includes(e.key)){e.preventDefault();const d=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;state.candidate=(i<0?(d===1?0:state.keys.length-1):(i+d+state.keys.length)%state.keys.length);stationLayer.children[state.candidate]?.focus();}
  if(e.key==="Enter"&&e.target===world){e.preventDefault();choosePlace(state.keys[state.candidate]||state.keys[0],true);}});
-$("#viewCamera").onclick=()=>{sceneCamera.wantsFocus=!sceneCamera.wantsFocus;refreshCamera();placePins();};
+$("#viewCamera").onclick=()=>{sceneCamera.preference=!sceneCamera.wantsFocus;refreshCamera();placePins();};
+$("#routeToggle").onclick=()=>{showRoute=!showRoute;setWalkRoute(visual.routePath);refreshCamera();placePins();};
 $("#guide").onclick=()=>openDialog("guide");$("#mapKey").onclick=()=>openDialog("map");$("#closeDialog").onclick=()=>dialog.close();
 $("#home").onclick=e=>{e.preventDefault();if(state.view==="run")openDialog("leave");else if(state.view==="chapter")leaveChapter();else home();};
-if(typeof ResizeObserver!=="undefined")new ResizeObserver(placePins).observe(world);
-window.addEventListener("resize",placePins);
+function sizeScene(){
+ sceneWidth=world.clientWidth;placePins();art();
+}
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(sizeScene).observe(world);
+else window.addEventListener("resize",sizeScene);
 home();

@@ -8,7 +8,20 @@ const CH_ITEMS={
 // Labels describe the decisions, while targets are artwork coordinates and go is a walkable station.
 const co=(k,label,x,y,why="",go=null)=>({k,label,x,y,why,go});
 const step=(id,section,title,cue,choices,right,learn,patch={},before={})=>({id,section,title,cue,choices,right,learn,patch,before});
-const credPick=(right,opts)=>opts.map(([k,x,y,why])=>co(k,"Pick up the "+(k==="book"?"large Roman Missal":CH_ITEMS[k].toLowerCase()),x,y,k===right?"":why,"cred"));
+// Each object has one painted position and one matching interaction anchor.
+const CREDENCE_ITEMS={
+ chalice:{x:145,y:322,scale:.8}, other:{x:164,y:321,scale:.62}, book:{x:186,y:323,scale:.78},
+ pitcher:{x:140,y:345,scale:.72}, tray:{x:166,y:345,scale:.68}, towel:{x:190,y:345,scale:.74}
+};
+const OFFERED_GIFTS={
+ wine:{x:450,y:483,scale:.92}, ciborium:{x:480,y:484,scale:1}, water:{x:512,y:483,scale:.92}
+};
+function itemChoice(key,label,why="",go=null){
+ const spot=(go==="cred"?CREDENCE_ITEMS:OFFERED_GIFTS)[key];
+ return {...co(key,label,spot.x,spot.y-7*spot.scale,why,go),item:key};
+}
+const isItemChoice=choice=>Boolean(choice.item);
+const credPick=opts=>opts.map(([key,why])=>itemChoice(key,"Pick up the "+(key==="book"?"large Roman Missal":CH_ITEMS[key].toLowerCase()),why,"cred"));
 const altarL=co("left","Place on center left",420,313,"The manual calls for center right for the priest’s chalice.","missalPost");
 const altarR=co("right","Place on center right",531,313,"Center right is for the priest’s chalice, not the large Missal.","chalicePost");
 const middle=co("middle","Place or unfold at the center",477,306,"Keep the center clear for the corporal.","corporalPost");
@@ -19,15 +32,15 @@ const seat=co("sit","Go to a chair",724,343,"Wait to sit until your current duti
 const toFamily=co("family","Go to the Holy Family side",322,373,"","family");
 const toTab=co("tab","Go to the Tabernacle side",658,370,"For this task, the manual sends the candle bearers to the Holy Family side.","tab");
 const toCred=co("cred","Return to the credence table",163,350,"","cred");
-const shelf=co("towel","Pick up the towel",195,368,"The wine server takes the towel. You’re practicing the water-server assignment.","cred");
-const pitcher=co("pitcher","Pick up the pitcher and bowl",138,368,"The water server takes the pitcher and bowl. You’re practicing the wine-server assignment.","cred");
+const shelf=itemChoice("towel","Pick up the towel","The wine server takes the towel. You’re practicing the water-server assignment.","cred");
+const pitcher=itemChoice("pitcher","Pick up the pitcher and bowl","The water server takes the pitcher and bowl. You’re practicing the wine-server assignment.","cred");
 function makeChapter({role,deacon,partner}){
  const candle=role==="candles",water=partner==="water", item=water?"water":"wine", wash=water?"pitcher":"towel";
  const prep="Prepare the altar", gifts="Presentation of the gifts", clean="Washing of hands";
  const s=[];
  if(candle){
   s.push(step("chalice",prep,"The assembly sits","The petitions have ended. Choose the first item from the credence table.",
-   credPick("chalice",[["chalice",153,321],["book",179,323,"The book bearer brings the large Missal. Start with the priest’s chalice."],["pitcher",135,366,"Save the pitcher and bowl for the washing of hands."]]),"chalice",
+   credPick([["chalice"],["book","The book bearer brings the large Missal. Start with the priest’s chalice."],["pitcher","Save the pitcher and bowl for the washing of hands."]]),"chalice",
    "Bring the priest’s chalice with the purificator and corporal.",{held:"chalice",credChalice:false}));
   s.push(deacon?
    step("handoff",prep,"The deacon is at the altar","Carry the priest’s chalice and linens to the person responsible for placing them.",
@@ -39,25 +52,25 @@ function makeChapter({role,deacon,partner}){
     [{...altarR,why:"That spot is for the priest’s chalice. Unfold the corporal in the center."},{...altarL,why:"That spot is for the large Missal. Unfold the corporal in the center."},middle],"middle",
     "The corporal goes in the center.",{altarCorporal:true}));
   s.push(step("other-chalices",prep,"Finish preparing the altar","Choose the other items assigned to the candle side.",
-    [co("other","Bring the other chalices",141,319,"","cred"),co("book","Bring the large Roman Missal",178,325,"The large Missal belongs to the book bearer.","cred"),seat],"other",
+    [itemChoice("other","Bring the other chalices","","cred"),itemChoice("book","Bring the large Roman Missal","The large Missal belongs to the book bearer.","cred"),seat],"other",
     deacon?"Bring the other chalices to the deacon for placement.":"The candle side is also responsible for the other chalices.",
     {altarOther:true},{assist:"candle-setup"}));
  }else{
   s.push(step("missal",prep,"The assembly sits","The petitions have ended. Choose the item the book bearer brings first.",
-    credPick("book",[["chalice",150,324,"The candle side brings the priest’s chalice."],["book",176,324],["tray",142,366,"The tray comes after the large Missal."]]),"book",
+    credPick([["chalice","The candle side brings the priest’s chalice."],["book"],["tray","The tray comes after the large Missal."]]),"book",
     "Bring the large Roman Missal from the credence table.",{held:"book",credBook:false}));
   s.push(step("book-place",prep,"Place the large Missal","Choose the book’s place on the altar.",
     [altarR,altarL,{...middle,why:"The square corporal belongs in the center. Put the large Missal at center left."}],"left",
     "The large Missal goes center left. Bow whenever you cross the altar.",{held:"",altarBook:true}));
   s.push(step("tray",prep,"Finish your side’s setup","Which items are your responsibility after the book?",
-    [co("tray","Bring the tray and ciborium",175,349,"","cred"),co("other","Bring the other chalices",145,321,"The candle side is responsible for the other chalices.","cred"),seat],"tray",
+    [itemChoice("tray","Bring the tray and ciborium","","cred"),itemChoice("other","Bring the other chalices","The candle side is responsible for the other chalices.","cred"),seat],"tray",
     "The book bearer is responsible for the tray and ciborium.",{altarTray:true},{assist:"cross-setup"}));
  }
  s.push(step("join-aisle",gifts,"The priest moves to receive the gifts","Watch where the priest goes, then join him.",
   [stay,toAisle,seat],"front","Join the priest at the front of the main aisle.",{},{priest:"aisle"}));
  if(candle){
   s.push(step("cruet",gifts,"Receive your cruet","The gift bearers are here. Take the cruet for the assignment you selected.",
-   [co("wine","Receive the wine cruet",450,487,water?"Your partner is practicing wine. Take the water cruet.":""),co("water","Receive the water cruet",512,487,water?"":"Your partner is practicing water. Take the wine cruet."),co("ciborium","Receive the large ciborium",479,487,"The book bearer receives the large ciborium.")],item,
+   [itemChoice("wine","Receive the wine cruet",water?"Your partner is practicing wine. Take the water cruet.":""),itemChoice("water","Receive the water cruet",water?"":"Your partner is practicing water. Take the wine cruet."),itemChoice("ciborium","Receive the large ciborium","The book bearer receives the large ciborium.")],item,
    "The two candle bearers receive the water and wine cruets.",{held:item,giftOffered:false}, {giftOffered:true}));
   s.push(step("side",gifts,"Bring the cruets to the altar","The priest returns to the sanctuary.",
    [toTab,toFamily,stay],"family","Stand still on the Holy Family side while the priest pours.", {},{priest:"family"}));
@@ -78,7 +91,7 @@ function makeChapter({role,deacon,partner}){
    s.push(step("wash-start",clean,"The priest holds out his hands","The bowl goes below his hands. Choose how to begin.",
     [co("pour","Pour water over his hands into the bowl",354,353,""),co("towel-first","Offer the towel before pouring",357,391,"Wash first. Your partner offers the towel afterward.")],"pour",
     "Pour over the priest’s hands and watch for his signal.",{pouring:true},{gesture:"wash"}));
-   s.push(step("wash-stop",clean,"Watch the priest’s hands","The priest raises a hand, palm toward the server. Use the close-up to read his signal.",
+   s.push(step("wash-stop",clean,"Watch the priest’s hands","You’re pouring water into the bowl. Watch for his signal.",
     [co("continue","Keep pouring",326,375,"Stop when the priest motions. Don’t count seconds or wait for the pitcher to empty."),co("stop","Stop pouring",354,348,"")],"stop",
     "Stop pouring on his signal. The towel server offers the towel.",{pouring:false,towelOffered:true},{gesture:"stop"}));
   }else{
@@ -100,7 +113,7 @@ function makeChapter({role,deacon,partner}){
    [co("right-screen","Stand here (screen right)",528,447,"","giftLeft"),co("left-screen","Stand here (screen left)",435,447,"From his point of view, his left is on your screen right.","giftRight")],"right-screen",
    "You’re standing to the priest’s left, not screen left.",{}, {giftOffered:true}));
   s.push(step("receive-ciborium",gifts,"Receive the gifts","Choose what the cross/book bearer receives.",
-   [co("water","Receive the water cruet",512,487,"The candle bearers receive the cruets."),co("ciborium","Receive the large ciborium",480,487,""),co("wine","Receive the wine cruet",449,487,"The candle bearers receive the cruets.")],"ciborium",
+   [itemChoice("water","Receive the water cruet","The candle bearers receive the cruets."),itemChoice("ciborium","Receive the large ciborium",""),itemChoice("wine","Receive the wine cruet","The candle bearers receive the cruets.")],"ciborium",
    "Receive the large ciborium while the candle bearers handle the cruets.",{held:"ciborium",giftOffered:false}));
   s.push(step("return-gift",gifts,"Accompany the priest back","Return to the sanctuary with the ciborium. Follow the priest’s direction for the handoff.",
    [co("return","Bring the ciborium back to the sanctuary",497,337,"","altar"),co("gift-table","Carry it back to the gift table",686,607,"The priest is returning to the sanctuary. Accompany him.","gift")],"return",

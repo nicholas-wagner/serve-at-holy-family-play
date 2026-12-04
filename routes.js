@@ -39,6 +39,11 @@ function approach(id,spot){
  if(id==="xent")return ["landing","sideStairs",spot];
  return [spot];
 }
+function routeThrough(from,stops){
+ const path=[from];
+ for(const stop of stops)path.push(...route(path.at(-1),stop).slice(1));
+ return path;
+}
 // Keep 44px targets distinct. At small sizes, dots move a little and a line ties each to its station.
 function layoutPins(keys,width,height,locations=LOC){
  const inset=23, step=4, gap=45;

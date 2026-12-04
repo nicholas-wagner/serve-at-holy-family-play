@@ -1,4 +1,5 @@
 const ctx=document.querySelector("#scene").getContext("2d");
+let sceneWidth=ctx.canvas.clientWidth;
 const bg=document.createElement("canvas");bg.width=960;bg.height=640;
 let c=bg.getContext("2d"),seed=27;
 const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
@@ -102,7 +103,6 @@ function buildScene(){
  line("#c6a46a",[[tip+5.5,y-1],[tip+5.5,y+12]],1.22);line("#c6a46a",[[tip+2.8,y+3],[tip+8.2,y+3]],1.12);
  }
  table(141,355,63);box(139,343,58,4,13,["#956b49","#c69666","#594332"]);
- for(const x of [145,155,165,176]){oval("#d3b36b",x,317,4,2);line("#946939",[[x,318],[x,324]],2);}
  candle(124,339,1.21,true);
  chair(304,312,1);chair(585,325,1.23);chair(692,338,1);chair(727,342,1);chair(761,343,1);
  const st=772;
@@ -208,7 +208,8 @@ function chObject(type,x,y,s=1,{uncapped=false,flip=false}={}){
  }else if(type==="chalice"||type==="other"){
   if(type==="other"){chObject("chalice",x-8*s,y,s*.72);chObject("chalice",x+8*s,y,s*.72);return;}
   ovalAt("#d5ab57",0,0,6,1.8);lineAt("#dfb665",[[0,-2],[0,-10]],2.8);
-  shape("#ca9843",[[x-7*s,y-20*s],[x+7*s,y-20*s],[x+4*s,y-11*s],[x-4*s,y-11*s]]);
+  shape(grad(x-7*s,y,x+7*s,y,[[0,"#ac7c36"],[.32,"#f0cd80"],[.6,"#d4a651"],[1,"#a87532"]]),[[x-7*s,y-20*s],[x+7*s,y-20*s],[x+6*s,y-15*s],[x+3*s,y-11*s],[x,y-10*s],[x-3*s,y-11*s],[x-6*s,y-15*s]]);
+  ovalAt("#f2ce79",0,-6,2.6,1.4);
   ovalAt("#f7d887",0,-20,7,2.6);
  }else if(type==="ciborium"||type==="tray"){
   if(type==="tray"){ovalAt("#bc9c5c",0,0,14,3.5);chObject("ciborium",x+3*s,y-2*s,s*.75);return;}
@@ -218,6 +219,7 @@ function chObject(type,x,y,s=1,{uncapped=false,flip=false}={}){
   c.beginPath();c.ellipse(x+(flip?-7:7)*s,y-9*s,4*s,5*s,0,0,Math.PI*2);c.strokeStyle="#d3d7ce";c.lineWidth=1.4*s;c.stroke();
   ovalAt(col,0,-7,6,7);lineAt("#c9d9d1",[[0,-10],[0,-20]],4);if(!uncapped)lineAt("#e4c084",[[-2,-20],[2,-20]],2);
  }else if(type==="pitcher"){
+  c.beginPath();c.ellipse(x-1*s,y-10*s,4.8*s,4.4*s,0,0,Math.PI*2);c.strokeStyle="#cbdfd9";c.lineWidth=1.7*s;c.stroke();
   ovalAt("#d5ddd1",6,1,11,4);ovalAt("#708c88",6,0,8,2);
   ovalAt("#8fbcbe",-6,-9,7,8);lineAt("#c0d7d4",[[-14,-16],[-8,-13],[-4,-17]],3);
  }else if(type==="towel"){
@@ -232,34 +234,78 @@ function chObject(type,x,y,s=1,{uncapped=false,flip=false}={}){
   lineAt("#a6534a",[[2,-8],[1,-4]],.8);lineAt("#a6534a",[[0,-7],[4,-6]],.8);
  }
 }
-function drawVesselIcon(canvas,kind){
+function drawVesselIcon(canvas,kind,options){
  if(!canvas)return;
  const saved=c; c=canvas.getContext("2d");
  const w=canvas.width,h=canvas.height;
  c.clearRect(0,0,w,h);
  oval(halo(w/2,h*.53,w*.48,"#efd29b32"),w/2,h*.53,w*.49,h*.52);
  oval("#181e1a88",w/2,h*.79,w*.23,h*.05);
- chObject(kind,w/2,h*.78,Math.min(w/37,h/30));
+ const tall=kind==="cross"||kind==="candle";
+ chObject(kind,w/2,h*(tall ? .86 : .78),Math.min(w/37,h/(tall ? 37 : 30)),options);
  c=saved;
 }
-function drawReverenceIcon(canvas,kind,amount=1){
- const old=c;c=canvas.getContext("2d");
- const w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);c.save();
- c.translate(w*.48,h*.83);c.scale(1.02,1.02);
- actor(0,0,"server",{facing:"right",head:kind==="head"?amount:0,bow:kind==="body"?amount:0,knee:kind==="knee"?amount:0});
- if(kind==="knee"&&amount>.8){oval("#ffcf80", -7,0,2.1,2.1);}
- c.restore();c=old;
+function drawCruetHandoff(canvas,kind){
+ const previous=c;c=canvas.getContext("2d");c.save();
+ c.scale(canvas.width/118,canvas.height/53);
+ // The server supports the upright vessel. The open loop faces the receiving hand.
+ shape("#f2ead5",[[0,35],[20,31],[24,42],[0,50]],"#b8b39b",1);
+ shape("#c29670",[[21,33],[34,29],[40,24],[43,25],[39,31],[52,32],[56,37],[52,40],[39,41],[32,39],[24,42]]);
+ c.beginPath();c.ellipse(61,25,7.7,8.4,0,0,Math.PI*2);c.strokeStyle="#e1ebe0";c.lineWidth=3;c.stroke();
+ shape("#c2d8d5",[[44,9],[54,9],[53,18],[58,26],[57,36],[53,40],[43,40],[39,35],[39,27],[45,17]]);
+ shape(kind==="wine"?"#a24e5e":"#6eabbc",[[41,27],[56,27],[55,35],[52,38],[44,38],[41,35]]);
+ oval("#ebeee0",49,9,5.7,2.1);oval("#586b66",49,9,3.9,1);
+ line("#f2f3dc",[[44,23],[42,29],[43,33]],1.4);
+ line("#deaf88",[[33,34],[41,32],[46,34]],3.4);
+ shape("#ddb38e",[[118,18],[100,19],[90,18],[79,21],[72,25],[73,27],[82,24],[89,24],[81,28],[75,31],[77,33],[88,29],[83,34],[86,35],[96,30],[103,27],[118,28]]);
+ shape("#d3c18c",[[104,17],[118,14],[118,31],[105,30]],"#a08c5c",1);
+ line("#f3e8c9",[[105,18],[106,29]],2);
+ c.restore();c=previous;
+}
+// Right-side profile. The hip, neck and near knee each have a distinct pivot.
+function drawReverenceIcon(canvas,kind,amount=1,prop=""){
+ const previous=c;c=canvas.getContext("2d");
+ const w=canvas.width,h=canvas.height,scale=Math.min(w/94,h/84);
+ c.clearRect(0,0,w,h);c.save();c.translate((w-94*scale)/2,(h-84*scale)/2);c.scale(scale,scale);
+ const kneel=kind==="knee"?amount:0, waist=kind==="body"?amount:0, nod=kind==="head"?amount:0;
+ const hipY=46+13*kneel,frontX=45+17*kneel,nearKnee=60+11*kneel,heel=37-17*kneel;
+ line("#657260",[[12,75],[82,75]],1);
+ // The far (left) foot stays planted. The near (right) shin folds back to the floor.
+ line("#a2a798",[[41,hipY],[frontX,59-5*kneel],[frontX,72]],7);
+ line("#403f35",[[frontX-1,73],[frontX+6,73]],4);
+ line("#eee3c9",[[38,hipY],[38,nearKnee],[heel,71]],7);
+ line("#48463b",[[heel-3,72],[heel+3,73]],4);
+ shape("#e0d6bc",[[34,hipY-3],[46,hipY-3],[frontX+3,60-5*kneel],[40,nearKnee+2],[31,nearKnee]],"#aaa78f",1);
+ c.save();c.translate(40,hipY);c.rotate(.95*waist);
+ shape("#ede5ce",[[-6,-25],[4,-26],[8,-19],[7,0],[4,4],[-8,3],[-8,-15]],"#a6aa94",1);
+ line("#ad9767",[[-7,-2],[6,-2]],2);
+ line("#c3bfa8",[[-3,-21],[-3,-11],[4,-8],[10,-14]],5);
+ line("#eee5ce",[[-3,-21],[-3,-12],[4,-10],[10,-15]],3.5);
+ oval("#dcae83",10,-15,2.7,2.2);
+ c.translate(0,-25);c.rotate(.68*nod);
+ shape("#ddb18a",[[-4,-13],[3,-14],[6,-11],[6,-8],[9,-6],[6,-5],[6,-2],[2,0],[-3,-2],[-5,-7]]);
+ shape("#534438",[[-5,-5],[-6,-10],[-4,-15],[2,-16],[6,-13],[6,-11],[1,-11],[-2,-9],[-3,-5]]);
+ oval("#4d4638",4.5,-8,1,.8);c.restore();
+ if(prop==="candle"||prop==="cross"){
+  line("#dec18a",[[55,68],[55,prop==="cross"?6:17]],2.5);
+  if(prop==="cross")line("#dec18a",[[48,14],[62,14]],2.7);
+  else{line("#fff1d2",[[55,24],[55,12]],3.5);oval("#ffce72",55,8,1.8,3.5);}
+  line("#dcae83",[[50,32],[54,32]],3.1);
+ }
+ if(kneel>.85)line("#ebc780",[[34,75],[42,75]],2);
+ c.restore();c=previous;
 }
 function chapterCaption(text,x,y){
- const w=text.length*5.3+12;
- fill("#19271fee",x-w/2,y-12,w,16);c.fillStyle="#efe2c7";c.font="600 10px system-ui";c.textAlign="center";c.fillText(text,x,y);c.textAlign="start";
+ const font=Math.max(10,9*960/(sceneWidth*sceneCamera.z||960));
+ c.font="650 "+font+"px system-ui";
+ const w=c.measureText(text).width+font*.8;
+ fill("#19271fee",x-w/2,y-font,w,font*1.36);c.fillStyle="#fff0cd";c.textAlign="center";c.fillText(text,x,y);c.textAlign="start";
 }
 function chapterSceneArt(m){
- if(m.credChalice)chObject("chalice",149,322,.75);
- if(m.credBook)chObject("book",179,323,.74);
- if(!m.washPicked||m.washed)chObject("pitcher",137,361,.72);
- if(!m.washPicked||m.washed)chObject("towel",192,364,.74);
- if(m.returnedCruet)chObject(m.partnerTask,162,321,.63);
+ const onShelf={chalice:m.credChalice,book:m.credBook,other:!m.altarOther&&m.held!=="other",tray:!m.altarTray&&m.held!=="tray",
+  pitcher:!m.washPicked||m.washed,towel:!m.washPicked||m.washed};
+ for(const [key,spot] of Object.entries(CREDENCE_ITEMS))if(onShelf[key])chObject(key,spot.x,spot.y,spot.scale);
+ if(m.returnedCruet)chObject(m.partnerTask,162,321,.63,{uncapped:m.uncapped});
  if(m.altarCorporal)chObject("corporal",481,318,.87);
  if(m.altarChalice)chObject("chalice",527,313,.92);
  if(m.altarBook)chObject("book",420,315,.92);
@@ -278,10 +324,10 @@ function chapterSceneArt(m){
   const isTab=m.reverenceTarget==="tabernacle",x=isTab?782:480,y=isTab?271:289;
   chapterCaption(isTab?"TABERNACLE":"ALTAR",x,y);
  }
- if(m.assemblySeated){actor(322,493,"guest",{seated:true,facing:"up"});actor(628,494,"guest",{seated:true,facing:"up"});chapterCaption("Assembly seated",475,501);}
+ if(m.assemblySeated){actor(322,493,"guest",{seated:true,facing:"up"});actor(628,494,"guest",{seated:true,facing:"up"});chapterCaption("Assembly seated",387,490);}
  if(m.giftOffered){
   actor(481,501,"guest",{facing:"up"});
-  chObject("wine",450,483,.92);chObject("ciborium",480,484,1);chObject("water",512,483,.92);
+  for(const [key,spot] of Object.entries(OFFERED_GIFTS))chObject(key,spot.x,spot.y,spot.scale);
  }
  if(m.candlePlayers||m.partner==="joining"){
   const front=m.priestNode==="priestAisle";
@@ -319,6 +365,13 @@ function processionalStands(occupied){
 function renderArt(px,py,visual={}){
  c=ctx;c.setTransform(sceneCamera.z,0,0,sceneCamera.z,-sceneCamera.x*sceneCamera.z,-sceneCamera.y*sceneCamera.z);
  c.drawImage(bg,0,0);
+ if(visual.showRoute&&visual.routePath.length>1){
+  const points=visual.routePath.map(k=>[WAY[k].x,WAY[k].y]);
+  c.save();
+  line("#29372cda",points,7);c.setLineDash([8,5]);line("#f4d597",points,3.6);c.restore();
+  const [x,y]=points.at(-1);oval("#384334",x,y,6,4);oval("#f8dfac",x,y,3.6,2.3);
+ }
+ if(!visual.chapter)for(const x of [145,155,165,176]){oval("#d3b36b",x,317,4,2);line("#946939",[[x,318],[x,324]],2);}
  processionalStands(visual.parkedCandle);
  const behindAmbo=px>219&&px<278&&py<355;
  if(!behindAmbo)pulpit(248,358);

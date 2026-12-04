@@ -95,7 +95,7 @@ function chapterSetup(role,mode,prefs={}){
  startBtn.id="chapterStart";
  btn(add(panel,"div","toolrow"),"Back to full rehearsal menu","minor",home);
  add(panel,"p","fine","Weekend Mass · October 2026 manual, pp. 3–4. Spot markers are approximate; follow your parish trainer.");
- title.tabIndex=-1;focusVisible(title);art();
+ title.tabIndex=-1;focusVisible(title);
 }
 function startChapter(prefs){
  stop();resetScene();state.view="chapter";state.keys=[];state.role=prefs.role;state.mode=prefs.mode;
@@ -104,7 +104,12 @@ function startChapter(prefs){
  chapter={screen:"play",index:0,wrong:new Set(),hinted:false,practice:new Set(),doneIds:[],log:[],
   locked:false,summary:"",feedback:"",demo:null,...prefs,part:part.id,steps,scene};
  visual.chapter=chapter.scene;
+ const first=steps[0].choices.find(choice=>choice.k===steps[0].right);
+ if(prefs.mode==="guided"&&first.go)setWalkRoute(route(node,first.go));
  enterChapterStep();
+ if(matchMedia("(orientation:portrait) and (max-width:900px)").matches&&world.getBoundingClientRect().top<0){
+  world.closest(".board").scrollIntoView({block:"start",behavior:"instant"});
+ }
 }
 const currentCh=()=>chapter.steps[chapter.index];
 // The visible scene, not the marker location, supplies the cue. NPCs use the same walkable route graph.
@@ -140,9 +145,10 @@ function enterChapterStep(){
  Object.assign(chapter.scene,before);
  chapter.log.push({event:"cue",id:l.id,held:chapter.scene.held});
  chapter.wrong=new Set();chapter.feedback="";chapter.hinted=false;chapter.keyChoice=-1;
- chapter.locked=true;renderChapter(false);art();
+ chapter.locked=true;
+ if(priest&&chPriestTargets[priest]!==chapter.scene.priestNode)renderChapter(false);
  slidePriest(priest,()=>{
-  chapter.locked=false;renderChapter(true);art();
+  chapter.locked=false;renderChapter(true);
   say(l.title+". "+l.cue);
  });
 }
@@ -161,7 +167,7 @@ function chapterMove(to,done){
 }
 function seeChapterStep(){
  if(chapter.locked||chapter.demo)return;
- chapter.demo={snapshot:structuredClone(chapter.scene),node,pos:{...pos},mood:{facing:visual.facing,bow:visual.bow,head:visual.head,knee:visual.knee},ready:false};
+ chapter.demo={snapshot:structuredClone(chapter.scene),node,pos:{...pos},route:visual.routePath,mood:{facing:visual.facing,bow:visual.bow,head:visual.head,knee:visual.knee},ready:false};
  takeChapterAction(currentCh().right,"demo");
 }
 function restoreChapterStep(){
@@ -169,9 +175,10 @@ function restoreChapterStep(){
  const d=chapter.demo;
  chapter.scene=d.snapshot;visual.chapter=chapter.scene;Object.assign(visual,d.mood);
  node=d.node;Object.assign(pos,d.pos);
+ setWalkRoute(d.route);
  chapter.demo=null;chapter.locked=false;chapter.feedback="";
  chapter.summary="";chapter.hinted=false;
- renderChapter(true);art();say("Your turn. "+currentCh().cue);
+ renderChapter(true);say("Your turn. "+currentCh().cue);
 }
 function takeChapterAction(k,source="panel"){
  if(state.view!=="chapter"||chapter.screen!=="play"||chapter.locked)return;
@@ -179,13 +186,18 @@ function takeChapterAction(k,source="panel"){
  if(k!==l.right){
   chapter.wrong.add(k);chapter.practice.add(l.section);chapter.feedback=c.why||"Look at the current cue and try again.";
   say(chapter.feedback);renderChapter(false);
-  const open=panel.querySelector("[data-ch-action]:not(:disabled)");
-  if(source!=="map")open?.focus({preventScroll:true});
+  const open=source==="map"?stationLayer.querySelector("[data-ch-target]:not(:disabled)"):panel.querySelector("[data-ch-action]:not(:disabled)");
+  open?.focus({preventScroll:true});
   return;
  }
  chapter.locked=true;chapter.feedback="";chapter.summary="";chapter.scene.seated=false;
+ const placement=l.id==="tray"?"missalPost":l.id==="other-chalices"?(chapter.deacon?"deaconPost":"chalicePost"):null;
+ if(c.go){
+  const path=routeThrough(node,placement?[c.go,placement]:[c.go]);
+  if(path.length>1)setWalkRoute(path);
+ }
  set($("#mapHelp"),"Watch the action in the scene");
- renderChapter(false);art();
+ renderChapter(false);
  function commit(){
   Object.assign(chapter.scene,l.patch);
   if(l.id==="other-chalices"){chapter.scene.assist="";chapter.scene.altarBook=true;chapter.scene.credBook=false;}
@@ -194,19 +206,19 @@ function takeChapterAction(k,source="panel"){
   if(source==="demo"){
    chapter.demo.ready=true;chapter.summary=l.learn;
    chapter.log.push({event:"demo",id:l.id});
-   renderChapter(true);art();say("Demonstration complete. "+l.learn+" Choose Try it yourself to reset this step.");return;
+   renderChapter(true);say("Demonstration complete. "+l.learn+" Choose Try it yourself to reset this step.");return;
   }
   chapter.log.push({event:"action",id:l.id,key:k,node,held:chapter.scene.held});
   chapter.doneIds.push(l.id);chapter.summary=l.learn;
-  if(l.gesture){chapter.nextReverence=true;renderChapter(true);art();say(l.learn);return;}
+  if(l.gesture){chapter.nextReverence=true;renderChapter(true);say(l.learn);return;}
   chapter.index++;enterChapterStep();
   if(source==="map"&&!dialog.open)focusVisible(panel.querySelector("h2"));
  }
  function afterGo(){
   if(l.gesture){prayGesture(c.k,commit,{hold:true});return;}
-  if(l.id==="other-chalices"||l.id==="tray"){
+  if(placement){
    chapter.scene.held=l.id==="tray"?"tray":"other";art();
-   chapterMove(l.id==="tray"?"missalPost":chapter.deacon?"deaconPost":"chalicePost",()=>{chapter.scene.held="";commit();});return;
+   chapterMove(placement,()=>{chapter.scene.held="";commit();});return;
   }
   if(l.id==="handoff"){
    chapter.scene.held="";chapter.scene.deaconAction="carrying";art();
@@ -226,7 +238,18 @@ function takeChapterAction(k,source="panel"){
 }
 function layoutChapterPins(){
  if(!chapter||chapter.screen!=="play"||chapter.locked||currentCh().gesture)return;
- const choices=currentCh().choices, locations=Object.fromEntries(choices.map(x=>[x.k,scenePoint(x)]));
+ const all=currentCh().choices,choices=all.filter(c=>!c.item);
+ const shelf=stationLayer.querySelector(".map-items");
+ if(shelf){
+  const points=all.filter(isItemChoice).map(scenePoint);
+  const anchor=points.reduce((sum,p)=>sum+p.x,0)/points.length*world.clientWidth/960;
+  const baseline=Math.min(...points.map(p=>p.y))*world.clientHeight/640;
+  const left=Math.max(4,Math.min(anchor-shelf.offsetWidth/2,world.clientWidth-shelf.offsetWidth-4));
+  const top=Math.max(3,baseline-shelf.offsetHeight-18);
+  shelf.style.left=left+"px";shelf.style.top=top+"px";
+  shelf.style.setProperty("--anchor",anchor-left+"px");
+ }
+ const locations=Object.fromEntries(choices.map(x=>[x.k,scenePoint(x)]));
  const positions=layoutPins(choices.map(c=>c.k),world.clientWidth,world.clientHeight,locations);
  for(const p of positions){
   const b=stationLayer.querySelector('[data-ch-target="'+p.key+'"]');if(!b)continue;
@@ -237,6 +260,41 @@ function layoutChapterPins(){
   b.dataset.tipY=p.y>world.clientHeight-55?"up":"down";
   b.dataset.tipX=p.x<120?"left":p.x>world.clientWidth-120?"right":"center";
  }
+}
+const itemImages=new Map();
+function itemIcon(parent,key,className,uncapped=false){
+ const variant=uncapped&&(key==="wine"||key==="water")?key+"-open":key;
+ if(!itemImages.has(variant)){
+  const canvas=document.createElement("canvas");canvas.width=160;canvas.height=122;
+  drawVesselIcon(canvas,key,{uncapped});itemImages.set(variant,canvas.toDataURL());
+ }
+ const icon=add(parent,"img",className);icon.alt="";icon.src=itemImages.get(variant);
+}
+function actionMark(parent,choice,index){
+ if(choice.item)itemIcon(parent,choice.item,"choice-icon");
+ else add(parent,"span","action-letter",String.fromCharCode(65+index));
+}
+function showChapterKey(parent){
+ add(parent,"h3","","Actions in this step");
+ const list=add(parent,"ul","action-key");
+ currentCh().choices.forEach((choice,i)=>{
+  const row=add(list,"li");actionMark(row,choice,i);add(row,"span","",choice.label);
+ });
+}
+const gestureDetail={head:"Lower only your head",body:"Bend from your waist",knee:"Right knee to the floor"};
+function showGestureCloseup(parent,kind,prop){
+ const box=add(parent,"div","chapter-closeup gesture-closeup");
+ const icon=add(box,"canvas");icon.width=188;icon.height=168;icon.setAttribute("aria-hidden","true");
+ drawReverenceIcon(icon,kind,1,prop);
+ const desc=add(box,"div");add(desc,"strong","",reverenceNames[kind]);
+ add(desc,"small","",kind==="head"&&prop?"Lower your head and keep the "+(prop==="cross"?"cross":"candle")+" upright.":gestureDetail[kind]+".");
+}
+function showCruetCloseup(parent,kind){
+ const box=add(parent,"div","chapter-closeup cruet-closeup");
+ const pic=add(box,"canvas");pic.width=236;pic.height=106;pic.setAttribute("aria-hidden","true");
+ drawCruetHandoff(pic,kind);
+ const desc=add(box,"div");add(desc,"strong","","Presenting the "+CH_ITEMS[kind].toLowerCase());
+ add(desc,"small","","Offer the open handle to the priest.");
 }
 function showStopCloseup(host){
  const cue=add(host,"div","chapter-closeup");
@@ -250,54 +308,84 @@ function showStopCloseup(host){
  path("M34 67 L38 54 L67 56 L71 67 Z","#f0e2bb","#bfaa81");
  path("M25 15 L18 10 M29 7 L26 2 M79 7 L84 2 M84 16 L93 11","none","#f8d990");
  path("M11 57 Q20 66 29 57 M13 61 Q20 65 27 61","none","#abcdd0");
- const desc=add(cue,"div","");add(desc,"strong","","Cue close-up");add(desc,"small","","The priest raises his palm. In person, watch for his signal.");
+ const desc=add(cue,"div","");add(desc,"strong","","The priest’s signal");add(desc,"small","","Here he raises a palm. In church, watch for his signal.");
+}
+function chapterChoices(host,l){
+ const items=l.choices.filter(isItemChoice);
+ const allItems=items.length===l.choices.length;
+ const actions=add(host,"div","answers chapter-actions"+(l.gesture?" gesture-actions":allItems?" item-actions":""));
+ let itemPins;
+ if(items.length){
+  const shelf=add(stationLayer,"div","map-items");
+  const place=LOC[items[0].go||"aisle"].name;
+  shelf.setAttribute("role","group");shelf.setAttribute("aria-label",place);
+  add(shelf,"span","map-item-place",place);
+  itemPins=add(shelf,"div","map-item-row");
+ }
+ l.choices.forEach((choice,i)=>{
+  const guided=choice.k===l.right&&(chapter.mode==="guided"||chapter.hinted);
+  const b=btn(actions,"","answer"+(guided?" ch-guided":""),()=>takeChapterAction(choice.k));
+  b.dataset.chAction=choice.k;b.disabled=chapter.wrong.has(choice.k);
+  if(l.gesture){
+   const icon=add(b,"canvas","gesture-icon");icon.width=188;icon.height=168;icon.setAttribute("aria-hidden","true");
+   drawReverenceIcon(icon,choice.k);
+  }else{actionMark(b,choice,i);b.setAttribute("aria-label",choice.label);}
+  const wording=add(b,"span");
+  add(wording,"strong","",allItems?CH_ITEMS[choice.item]:choice.label);
+  if(l.gesture){add(wording,"small","gesture-caption",gestureDetail[choice.k]);return;}
+  const m=btn(choice.item?itemPins:stationLayer,"",choice.item?"item-pin":"pin action-pin",()=>takeChapterAction(choice.k,"map"));
+  m.dataset.chTarget=choice.k;m.disabled=b.disabled;m.classList.toggle("current",guided);
+  m.setAttribute("aria-label",choice.label);m.title=choice.label;
+  actionMark(m,choice,i);
+ });
+ layoutChapterPins();
 }
 function renderChapter(focus){
  const l=currentCh(),s=chapter.scene;
  refreshCamera();
  panel.replaceChildren();stationLayer.replaceChildren();
- set($("#sceneMode"),l.section.toUpperCase());set($("#sceneStatus"),String(chapter.index+1).padStart(2,"0")+" / "+chapter.steps.length);
- set($("#mapHelp"),l.gesture?"Look at the marked location, then choose a gesture.":chapter.demo?"Watch the example, then try it yourself":chapter.locked?"Watch the action in the scene":"Match a numbered spot to an action. Look for YOU.");
- add(panel,"div","eyebrow",l.gesture?"BOW OR GENUFLECT? · REVERENCE":(chapter.role==="cross"?"CROSS / BOOK":chapter.partner==="water"?"CANDLE · WATER":"CANDLE · WINE")+" · "+(chapter.deacon?"WITH DEACON":"NO DEACON"));
- const nav=add(panel,"div","chapter-sections");
- for(const label of chapter.part==="full"?["Prepare the altar","Presentation of the gifts","Washing of hands"]:[l.section]){const el=add(nav,"span",label===l.section?"here":"",label);if(label===l.section)el.setAttribute("aria-current","step");}
+ set($("#sceneMode"),l.section.toUpperCase());
+ set($("#sceneStatus"),"");
+ let help=l.gesture?"Choose a gesture":"Choose a map spot or action";
+ if(l.choices.some(isItemChoice))help="Tap an item or its card";
+ if(chapter.locked)help=chapter.nextReverence?"Gesture complete":chapter.demo?"Watch the example":"Watch the scene";
+ set($("#mapHelp"),help);
+ world.setAttribute("aria-label",l.gesture?"Church scene. Choose a gesture in the practice panel.":"Practice map. Use the arrow keys to explore the choices and Enter to act.");
+ const header=add(panel,"div","lesson-meta");
+ const assignment=chapter.role==="cross"?"Cross / book":"Candle · "+chapter.partner;
+ add(header,"span","eyebrow",l.gesture?"Bow or genuflect?":assignment+" · "+(chapter.deacon?"With deacon":"No deacon"));
+ add(header,"span","cue-overline","STEP "+(chapter.index+1)+" OF "+chapter.steps.length);
+ if(chapter.part==="full"){
+  const nav=add(panel,"div","chapter-sections");
+  for(const section of ["Prepare the altar","Presentation of the gifts","Washing of hands"]){
+   const el=add(nav,"span",section===l.section?"here":"",section);
+   if(section===l.section)el.setAttribute("aria-current","step");
+  }
+ }
  const bar=add(panel,"div","progress");bar.setAttribute("role","progressbar");bar.setAttribute("aria-label","Chapter progress");bar.setAttribute("aria-valuemin",0);bar.setAttribute("aria-valuemax",chapter.steps.length);bar.setAttribute("aria-valuenow",chapter.doneIds.length);
  add(bar,"i","").style.width=(chapter.doneIds.length/chapter.steps.length*100)+"%";
  const cue=add(panel,"div","practice-cue");
- add(cue,"p","cue-overline",chapter.nextReverence?"GESTURE COMPLETE":chapter.demo?.ready?"EXAMPLE FINISHED":chapter.demo?"WATCH AN EXAMPLE":chapter.locked?"LOOK AT THE MAP":"STEP "+(chapter.index+1)+" OF "+chapter.steps.length+" · LOOK FOR");
- const title=add(cue,"h2","",l.title);title.tabIndex=-1;add(cue,"p","cue-text",chapter.demo?.ready?"You can reset this step and do it yourself.":l.cue);
- if(s.gesture==="stop")showStopCloseup(panel);
- const carried=add(panel,"div",s.held?"chapter-held has-prop":"chapter-held");
- if(s.held){
-  const icon=add(carried,"canvas","held-icon");icon.width=96;icon.height=78;icon.setAttribute("aria-hidden","true");drawVesselIcon(icon,s.held);
-  const desc=add(carried,"div","");add(desc,"small","","IN YOUR HANDS");add(desc,"strong","",CH_ITEMS[s.held]);
- } else {add(carried,"span","held-dot","✧").setAttribute("aria-hidden","true");add(carried,"span","","Hands free");}
- if(chapter.summary)add(panel,"p","chapter-note",chapter.summary);
+ const title=add(cue,"h2","",l.title);title.tabIndex=-1;
+ add(cue,"p","cue-text",chapter.demo?.ready?"The example is complete. Try this step yourself.":l.cue);
+ if(l.before.gesture==="stop")showStopCloseup(panel);
+ if(l.id==="handles")showCruetCloseup(panel,s.held);
+ if(l.gesture&&(chapter.nextReverence||chapter.demo?.ready))showGestureCloseup(panel,l.right,s.held);
  if(chapter.feedback)add(panel,"p","feedback try",chapter.feedback);
- if(!chapter.locked){
-  const hand=add(panel,"div","practice-your-move");add(hand,"span","","YOUR MOVE");
-  const demo=btn(hand,"Show me this step","minor practice-demo",seeChapterStep);demo.id="practiceDemo";
-  const actions=add(panel,"div",l.gesture?"answers chapter-actions gesture-actions":"answers chapter-actions");
-  l.choices.forEach((c,i)=>{
-   const yes=c.k===l.right&&(chapter.mode==="guided"||chapter.hinted);
-   const b=btn(actions,"",yes?"answer ch-guided":"answer",()=>takeChapterAction(c.k));
-   b.dataset.chAction=c.k;b.disabled=chapter.wrong.has(c.k);
-   if(l.gesture){
-    const pic=add(b,"canvas","gesture-icon");pic.width=88;pic.height=80;pic.setAttribute("aria-hidden","true");drawReverenceIcon(pic,c.k);
-   }else add(b,"span","chapter-number",i+1);
-   const wording=add(b,"span","");add(wording,"strong","",c.label);
-   if(l.gesture)add(wording,"small","gesture-caption",{head:"Lower only your head",body:"Bend from your waist",knee:"Right knee to the floor"}[c.k]);
-   if(l.gesture)return;
-   const m=btn(stationLayer,"","pin"+(yes?" current":""),()=>takeChapterAction(c.k,"map"));
-   add(m,"span","",i+1);m.dataset.chTarget=c.k;m.setAttribute("aria-label",c.label);m.disabled=b.disabled;
-  });layoutChapterPins();
- }else if(chapter.nextReverence){
+ if(!chapter.locked)chapterChoices(panel,l);
+ if(chapter.summary)add(panel,"p","chapter-note",chapter.summary);
+ const carried=add(panel,"div","chapter-held"+(s.held?" has-prop":""));
+ if(s.held){
+  itemIcon(carried,s.held,"held-icon",s.uncapped);
+  const desc=add(carried,"div");add(desc,"small","","IN YOUR HANDS");add(desc,"strong","",CH_ITEMS[s.held]);
+ }else{add(carried,"span","held-dot","✧").setAttribute("aria-hidden","true");add(carried,"span","","Hands free");}
+ if(chapter.nextReverence){
   const next=btn(panel,chapter.index+1===chapter.steps.length?"Finish practice":"Next scene →","primary",()=>{chapter.index++;enterChapterStep();});next.id="nextGesture";
  }else if(chapter.demo?.ready){
   const again=btn(panel,"Try it yourself →","primary",restoreChapterStep);again.id="practiceTurn";
- }else add(panel,"p","task",chapter.demo?"Watch the demonstration…":"Watch what happens next…");
+ }else if(chapter.locked)add(panel,"p","task",chapter.demo?"Watch the demonstration…":"Watch what happens next…");
  const tools=add(panel,"div","toolrow");
  if(!chapter.locked){
+  btn(tools,"Show me this step","minor practice-demo",seeChapterStep).id="practiceDemo";
   if(chapter.mode==="independent"&&!chapter.hinted)btn(tools,"Point to the next step","minor",()=>{chapter.hinted=true;say("Hint: "+l.choices.find(x=>x.k===l.right).label);renderChapter(true);});
  }
  if(l.gesture)btn(tools,"Read the GIRM","minor",()=>openDialog("girm"));
@@ -318,7 +406,7 @@ function stopChapterDialog(){
  if(!dialog.open)dialog.showModal();
 }
 function finishChapter(){
- chapter.screen="done";chapter.locked=false;chapter.scene.seated=node==="leftChair"||node==="chair";visual.facing="up";refreshCamera();
+ setWalkRoute([]);chapter.screen="done";chapter.locked=false;chapter.scene.seated=node==="leftChair"||node==="chair";visual.facing="up";refreshCamera();
  stationLayer.replaceChildren();panel.replaceChildren();
  set($("#sceneStatus"),"CHAPTER COMPLETE");set($("#mapHelp"),"Rehearsal complete · take these cues into in-person practice");
  add(panel,"div","eyebrow","PRACTICE CHAPTER · COMPLETE");
@@ -344,8 +432,20 @@ function finishChapter(){
   data[[chapter.role,chapter.role==="candles"?chapter.partner:"book",chapter.deacon?"deacon":"no-deacon",chapter.part].join(":")]={at:new Date().toISOString()};
   localStorage.setItem(chapterStorage,JSON.stringify(data));
  }catch{}
- say("Practice chapter complete.");art();
+ say("Practice chapter complete.");
 }
+// The large map callout and the objects painted below it invoke the same action.
+world.addEventListener("click",event=>{
+ if(event.target!==ctx.canvas||state.view!=="chapter"||chapter.screen!=="play"||chapter.locked)return;
+ const rect=ctx.canvas.getBoundingClientRect();
+ const x=(event.clientX-rect.left)/rect.width*960,y=(event.clientY-rect.top)/rect.height*640;
+ let nearest=null,distance=15*sceneCamera.z;
+ for(const choice of currentCh().choices.filter(isItemChoice)){
+  const p=scenePoint(choice),d=Math.hypot(p.x-x,p.y-y);
+  if(d<distance){distance=d;nearest=choice;}
+ }
+ if(nearest)takeChapterAction(nearest.k,"map");
+});
 world.addEventListener("keydown",e=>{
  if(state.view!=="chapter"||chapter.screen!=="play"||chapter.locked||dialog.open||currentCh().gesture)return;
  const opts=currentCh().choices.filter(c=>!chapter.wrong.has(c.k));
