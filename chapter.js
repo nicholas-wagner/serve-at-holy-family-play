@@ -216,15 +216,19 @@ function takeChapterAction(k,source="panel"){
  }
  function afterGo(){
   if(l.gesture){
+   const standAfter=c.k==="body";
    prayGesture(c.k,()=>{
+    // Finish the whole motion on the map. The teaching card retains the
+    // bent pose so the learner can still compare it at their own pace.
+    if(standAfter){visual.bow=0;art();}
     chapter.reverenceMotion=null;
     commit();
-   },{hold:true,onPose:amount=>{
+   },{hold:!standAfter,onPose:amount=>{
     const motion=chapter.reverenceMotion;
     if(!motion)return;
-    motion.amount=amount;
+    motion.amount=standAfter?Math.max(motion.amount,amount):amount;
     const canvas=panel.querySelector(".gesture-closeup canvas");
-    if(canvas)drawReverenceIcon(canvas,motion.kind,amount,chapter.scene.held);
+    if(canvas)drawReverenceIcon(canvas,motion.kind,motion.amount,chapter.scene.held);
    }});
    return;
   }

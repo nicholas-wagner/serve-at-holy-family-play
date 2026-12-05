@@ -57,7 +57,9 @@ function refreshCamera(){
  if(allowed){
   const w={...pos,y:Math.max(0,pos.y-40)};
   if(chapterPlay){
-   moving=chapter.locked&&!chapter.demo?.ready&&!chapter.nextReverence;
+   // A reverence cue stays at its station. Keep the camera fixed instead of
+   // pulling out to the wide walking view while the gesture is in progress.
+   moving=!currentCh().gesture&&chapter.locked&&!chapter.demo?.ready&&!chapter.nextReverence;
    points=[w,pos,...currentCh().choices.map(({x,y})=>({x,y}))];
    if(currentCh().gesture){points.push(chapter.scene.reverenceTarget==="tabernacle"?{x:780,y:292}:{x:480,y:307});}
    if(chapter.scene.gesture&&chapter.scene.priestXY)points.push({...chapter.scene.priestXY,y:chapter.scene.priestXY.y-52});
@@ -165,7 +167,7 @@ function prayGesture(kind,done,{hold=false,priest=false,onPose=()=>{}}={}){
   visual[prop]=1;if(priest)visual.priestKnee=1;art();onPose(1);done();return;
  }
  const start=performance.now(),here=moveSeq;
- const duration=fastMotion?(priest?360:240):(priest?1450:kind==="head"?760:kind==="body"?1150:1040);
+ const duration=fastMotion?(priest?360:kind==="body"?440:240):(priest?1450:kind==="head"?760:kind==="body"?1150:1040);
  const ease=x=>{const f=Math.max(0,Math.min(1,x));return f*f*(3-2*f);};
  function frame(now){
   if(here!==moveSeq)return;

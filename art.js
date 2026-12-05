@@ -142,7 +142,7 @@ function buildScene(){
 }
 // One head model for the map sprites and the larger gesture illustrations.
 // Coordinates are in neck space. The side view mirrors around the same pivot.
-function actorHead(x,y,s,facing,kind="server"){
+function actorHead(x,y,s,facing,kind="server",pitch=0){
  const adult=kind==="priest"||kind==="deacon";
  const hair=kind==="priest"?"#55483c":kind==="deacon"?"#625348":"#483629";
  const hairLight=kind==="priest"?"#8b7966":kind==="deacon"?"#978474":"#79583f";
@@ -162,10 +162,15 @@ function actorHead(x,y,s,facing,kind="server"){
  // Neck connects the silhouette to the alb, including when the head nods.
  form("#b58062",[-4,-8],[[-3,-3,-4,-1,-5,0],[5,0],[4,-2,4,-5,4,-8]]);
  if(facing==="up"){
-  oval("#c38c6e",-9,-10,1.9,2.8);oval("#c38c6e",9,-10,1.9,2.8);
-  form(hair,[-9,-8],[[-11,-12,-12,-19,-8,-23],[-4,-27,3,-27,8,-23],[12,-20,11,-14,9,-8],[6,-8,4,-5,0,-5],[-4,-5,-7,-8,-9,-8]]);
+  // Pitch into the sanctuary rather than rolling to either side. As the face
+  // turns away and down, the visible contour becomes the crown of the head.
+  const dip=pitch*.31, crown=pitch*2;
+  c.scale(1+.06*pitch,1-dip);
+  oval("#c38c6e",-9,-10-crown,1.9,2.8-.9*pitch);
+  oval("#c38c6e",9,-10-crown,1.9,2.8-.9*pitch);
+  form(hair,[-9,-8],[[-11,-12,-12,-19,-8,-23],[-4,-27,3,-27,8,-23],[12,-20,11,-14,9,-8],[6,-8,4+crown,-5,0,-5],[-4-crown,-5,-7,-8,-9,-8]]);
   ink(hairLight,[-8,-18],[-5,-24,1,-26,6,-23],1.25);
-  ink("#ffffff20",[-6,-13],[-5,-17,-2,-18,0,-18],.65);
+  ink("#ffffff20",[-6,-13],[-5,-17-crown,-2,-18-crown,0,-18-crown],.65+.2*pitch);
  }else if(profile){
   form(skin,[-8,-16],[[-8,-23,0,-26,6,-22],[9,-20,8,-17,8.5,-14],[9,-12,11,-11,10.3,-10],[9.7,-9.2,8.7,-9.6,8.4,-9],[8.1,-7.1,8.4,-5.2,6.5,-4.5],[3,-2.8,-1,-4.5,-4,-7],[-7,-9,-9,-13,-8,-16]]);
   form(hair,[-7,-8],[[-11,-11,-12,-18,-8.8,-22.1],[-5.6,-26.4,1.6,-27,5.9,-24.2],[8.1,-23.3,9.4,-21.5,8.6,-19.6],[7.2,-19.4,5.8,-20.4,4.1,-21.2],[2.4,-19,-.3,-17.6,-2.6,-16.7],[-2.9,-14,-3.3,-12,-4.8,-11.2],[-5.1,-9.2,-5.7,-8.4,-7,-8]]);
@@ -194,6 +199,18 @@ function actorHead(x,y,s,facing,kind="server"){
  }
  c.restore();
 }
+// The rear/foreground camera has no lateral component. Project pitch
+// around the belt; the lower robe, feet, and floor marker do not travel.
+function mapBowPoint(facing,amount,dx,dy){
+ const hip=-25;
+ if(dy>=hip||amount===0)return [dx,dy];
+ const neck=dy-hip;
+ const angle=.97*amount;
+ const alongSide=facing==="left"?-1:facing==="right"?1:0;
+ const depth=facing==="up"?.15:facing==="down"?-.14:0;
+ const foreshortening=Math.cos(angle)+depth*Math.sin(angle)**2;
+ return [dx-alongSide*neck*Math.sin(angle), hip+neck*foreshortening];
+}
 function actor(x,y,kind,{prop="",head=0,bow=0,knee=0,facing="down",stride=0,phase=0,seated=false,gesture="",uncapped=false,handles=false}={}){
  const size=.68+y/1350;const s=size;
  oval("#1d211b75",x+4,y+3,22*s,7*s);
@@ -202,15 +219,10 @@ function actor(x,y,kind,{prop="",head=0,bow=0,knee=0,facing="down",stride=0,phas
  c.save();c.translate(0,(-knee*6-Math.abs(foot)*.7)*s);
  if(seated){c.translate(x,y);c.scale(1,.77);c.translate(-x,-y);}
  if(knee){c.translate(x,y);c.scale(1,1-knee*.45);c.translate(-x,-y);}
- // The camera is above the sanctuary. Front/back bows move in depth;
- // only a true side view leans sideways on the screen.
  const profile=facing==="left"||facing==="right",sign=facing==="left"?-1:1;
- const belt=y-25*s, tilt=sign*.86*bow, squash=1-.43*bow;
  const bend=(dx,dy)=>{
-  if(dy>=-25||!bow)return [x+dx*s,y+dy*s];
-  const arm=(dy+25)*s;
-  return profile?[x+dx*s-arm*Math.sin(tilt),belt+arm*Math.cos(tilt)]
-   :[x+dx*s,belt+arm*squash];
+  const [u,v]=mapBowPoint(facing,bow,dx,dy);
+  return [x+u*s,y+v*s];
  };
  const robe=points=>points.map(([dx,dy])=>bend(dx,dy));
  const textile=grad(x-20*s,y,x+21*s,y,[[0,clergy?cleric:kind==="guest"?"#365761":"#84968f"],[.51,kind==="guest"?"#76a3aa":"#fff0d2"],[.79,kind==="guest"?"#528089":"#e5d6b9"],[1,kind==="guest"?"#2f515a":"#979d8a"]]);
@@ -237,9 +249,9 @@ function actor(x,y,kind,{prop="",head=0,bow=0,knee=0,facing="down",stride=0,phas
  }
  const [neckX,neckY]=bend(0,-51);
  c.save();c.translate(neckX,neckY+(knee*25+(seated?15:0))*s-Math.abs(foot)*.7);
- if(profile)c.rotate(tilt+sign*.29*head);
- else c.scale(1,1-.12*head-.14*bow);
- actorHead(0,0,s,facing,kind);
+ if(profile)c.rotate(sign*(.97*bow+.29*head));
+ else if(facing==="down")c.scale(1,1-.12*head-.14*bow);
+ actorHead(0,0,s,facing,kind,Math.max(bow,head*.72));
  c.restore();
  if(prop==="candle"){line("#e7c584",[[x+15*s,y-14*s],[x+15*s,y-61*s]],2.2*s);oval("#ffd57f",x+15*s,y-66*s,2.5*s,4*s);}
  if(prop==="cross"){line("#ad874a",[[x+15*s,y-14*s],[x+15*s,y-84*s]],3*s);line("#dcb674",[[x+6*s,y-74*s],[x+24*s,y-74*s]],3*s);}
