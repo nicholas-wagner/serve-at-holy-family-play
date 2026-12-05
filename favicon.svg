@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="wood" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#343d32"/><stop offset="1" stop-color="#1b221c"/>
+    </linearGradient>
+    <linearGradient id="flame" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffdda1"/><stop offset="1" stop-color="#e79a41"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="13" fill="url(#wood)"/>
+  <g id="mark">
+    <path d="M15 49V31c0-9 6.5-15.5 17-22 10.5 6.5 17 13 17 22v18Z" fill="#34484a" stroke="#be9a62" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M17 38l8-9-3-10m20 1-3 12 8 8M16 43l9-4m14 1 8 5" fill="none" stroke="#758278" stroke-width="1.25"/>
+    <path d="M32 18c2 4 6 7 6 12a6 6 0 0 1-12 0c0-4 2.7-7.1 6-12Z" fill="url(#flame)"/>
+    <path d="M32 26c1.2 2 2.3 3.1 2.3 5a2.3 2.3 0 1 1-4.6 0c0-1.8 1-3 2.3-5Z" fill="#fff3cc"/>
+    <rect x="28" y="37" width="8" height="12" rx="1.2" fill="#f7e7c5"/>
+    <path d="M34.5 39v8" stroke="#d7b48a" stroke-width="1.25"/>
+    <path d="M25 49h14m-23 6h32" fill="none" stroke="#d6af6d" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+</svg>

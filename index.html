@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c1a18"><meta name="robots" content="noindex,nofollow"><title>Serve at Holy Family</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="polish.css">
+<meta name="theme-color" content="#1c1a18"><meta name="robots" content="noindex,nofollow"><title>Serve at Holy Family</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="polish.css">
 <script src="content.js" defer></script><script src="routes.js" defer></script><script src="camera.js" defer></script><script src="nave.js" defer></script><script src="art.js" defer></script><script src="game.js" defer></script><script src="chapter-content.js" defer></script><script src="girm.js" defer></script><script src="discover.js" defer></script><script src="chapter.js" defer></script></head>
 <body>
 <header><a class="brand" href="#" id="home" aria-label="Serve at Holy Family, home"><span class="seal" aria-hidden="true"><svg viewBox="0 0 44 44" width="38" height="38" fill="none"><path d="M22 3 36 11v13c0 8-6 13-14 17C14 37 8 32 8 24V11l14-8Z" fill="#323a31" stroke="#af9365"/><path d="M22 9 32 15v9c0 6-4 10-10 14-6-4-10-8-10-14v-9l10-6Z" stroke="#7f8e78" stroke-width=".7"/><path d="M22 14v15m-5-10h10" stroke="#eed19c" stroke-width="2.2" stroke-linecap="round"/><path d="m19 33 3-1 3 1M17 13l-2 2m12-2 2 2" stroke="#b8a06c" stroke-linecap="round"/></svg></span><span><strong>Serve at Holy Family</strong><small>ALTAR SERVER REHEARSAL · STOW, OHIO</small></span></a><button id="guide" class="minor">Field guide</button></header>
@@ -27,6 +30,14 @@
 <button id="reverenceBtn" class="minor reverence-entry">Bow or genuflect? <span aria-hidden="true">→</span></button>
 <button id="startBtn" class="primary full-entry">Begin full rehearsal <span aria-hidden="true">→</span></button>
 </div><div class="discover-entry"><button id="discoverBtn" class="minor">Why we do this <span aria-hidden="true">↗</span></button><small>Optional reading</small></div><div id="homeProgress" class="fine"></div></template>
+<script>
+if (window.isSecureContext && /^https?:$/.test(location.protocol) && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+      .catch(error => console.warn("Offline rehearsal is unavailable:", error));
+  });
+}
+</script>
 </body></html>
 
 <!-- GitHub Pages automated release build -->
