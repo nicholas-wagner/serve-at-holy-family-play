@@ -128,6 +128,10 @@ function renderPins(){
  if(state.view==="run"&&state.stage!=="travel")b.disabled=true;
  });placePins();
 }
+function walkingFacing(a,b){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ return Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");
+}
 function walk(k,done){
  stop();
  const path=route(node,k),here=moveSeq;
@@ -136,9 +140,9 @@ function walk(k,done){
  // Processional reverences have their own cue; never add a waist bow with a cross or lit candle.
  const at=visual.procession||prop==="cross"||prop==="candle"?-1:altarCrossingIndex(path);
  if(at<0){walkSegment(path,here,done);return;}
- const direction=path[at+1]==="eastAltar"?"right":"left";
+ const bowAt=path[at],direction=walkingFacing(WAY[bowAt],WAY[path[at+1]]);
  const signal=(phase)=>{
-  if(testMode)qaTrace.crossings.push({id:state.view==="run"?lesson().id:null,phase,direction,x:pos.x,y:pos.y,facing:visual.facing,bow:visual.bow,stride:visual.stride});
+  if(testMode)qaTrace.crossings.push({id:state.view==="run"?lesson().id:null,at:bowAt,phase,direction,x:pos.x,y:pos.y,facing:visual.facing,bow:visual.bow,stride:visual.stride});
  };
  const instant=testMode&&!fastMotion;
  const still=walkMotionOff();
@@ -151,7 +155,7 @@ function walk(k,done){
   crossingAltar=true;visual.facing="up";
   const cue="Face the altar and bow from the waist.";
   set(mapHelp,cue);say(cue);
-  if(state.view==="chapter")chapter.log.push({event:"bow",at:"center"});
+  if(state.view==="chapter")chapter.log.push({event:"bow",at:bowAt});
   signal("stop");art();
   function resume(){
    crossingAltar=false;visual.bow=0;visual.facing=direction;
@@ -187,7 +191,7 @@ function walkSegment(path,here,done){
   while(i<len.length-1&&d>=len[i]){d-=len[i];i++;if(way[i].key)node=way[i].key;}
   const a=way[i],b=way[i+1],v=len[i]?d/len[i]:1,dx=b.x-a.x,dy=b.y-a.y;
   pos.x=a.x+dx*v;pos.y=a.y+dy*v;visual.stride=1;visual.phase=total*u/7;
-  visual.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");
+  visual.facing=walkingFacing(a,b);
   if(fastMotion)qaTrace.frames.push({x:pos.x,y:pos.y});
   art();
   if(u<1)raf=requestAnimationFrame(frame);else finish();

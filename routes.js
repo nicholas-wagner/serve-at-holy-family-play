@@ -29,13 +29,17 @@ function route(from,to){
  const path=[];for(let k=to;k!=null;k=parent[k])path.push(k);
  return path.reverse();
 }
-// A lateral crossing passes through the center on the front sanctuary lane.
-// Arriving from the aisle or turning at the center to serve is not a crossing.
+// Reverence points are on the walk itself: the front sanctuary lane or the
+// front of the main aisle when taking the lower route to the side door.
+const ALTAR_PASSAGES={
+ center:["westFamily","eastAltar"],
+ aisle:["back","sideAisle"]
+};
 function altarCrossingIndex(path){
  return path.findIndex((key,i)=>{
-  if(key!=="center")return false;
-  const a=path[i-1],b=path[i+1];
-  return (a==="westFamily"&&b==="eastAltar")||(a==="eastAltar"&&b==="westFamily");
+  if(!Object.hasOwn(ALTAR_PASSAGES,key))return false;
+  const [a,b]=ALTAR_PASSAGES[key];
+  return (path[i-1]===a&&path[i+1]===b)||(path[i-1]===b&&path[i+1]===a);
  });
 }
 function approach(id,spot){
