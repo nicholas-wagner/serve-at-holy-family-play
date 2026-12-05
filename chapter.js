@@ -152,18 +152,6 @@ function enterChapterStep(){
   say(l.title+". "+l.cue);
  });
 }
-function chapterMove(to,done){
- const path=route(node,to);
- // For altar-spine crossings the book bearer demonstrates the parish bow before continuing.
- const stridesAcross=chapter.role==="cross"&&path.includes("center")&&WAY[node].y<=384&&WAY[to].y<=384&&
-  ((WAY[node].x>482&&WAY[to].x<482)||(WAY[node].x<482&&WAY[to].x>482));
- if(!stridesAcross){walk(to,done);return;}
- walk("center",()=>{
-  chapter.log.push({event:"bow",at:"center"});visual.facing="up";
-  say("Bow when crossing the altar.");
-  prayGesture("body",()=>{visual.bow=0;walk(to,done);});
- });
-}
 function seeChapterStep(){
  if(chapter.locked||chapter.demo)return;
  chapter.demo={snapshot:structuredClone(chapter.scene),node,pos:{...pos},route:visual.routePath,mood:{facing:visual.facing,bow:visual.bow,head:visual.head,knee:visual.knee},ready:false};
@@ -234,7 +222,7 @@ function takeChapterAction(k,source="panel"){
   }
   if(placement){
    chapter.scene.held=l.id==="tray"?"tray":"other";art();
-   chapterMove(placement,()=>{chapter.scene.held="";commit();});return;
+   walk(placement,()=>{chapter.scene.held="";commit();});return;
   }
   if(l.id==="handoff"){
    chapter.scene.held="";chapter.scene.deaconAction="carrying";art();
@@ -250,7 +238,7 @@ function takeChapterAction(k,source="panel"){
   }
   commit();
  }
- if(c.go)chapterMove(c.go,afterGo);else afterGo();
+ if(c.go)walk(c.go,afterGo);else afterGo();
 }
 function layoutChapterPins(){
  if(!chapter||chapter.screen!=="play"||chapter.locked||currentCh().gesture)return;

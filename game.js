@@ -17,7 +17,7 @@ function resetScene(){
  visual={lit:false,parkedCandle:false,prop:"",head:0,bow:0,knee:0,facing:"up",stride:0,phase:0,procession:false,priestFacing:"up",priestBow:0,priestKnee:0};
  setWalkRoute([]);
 }
-const qaTrace={routes:[],actions:[],frames:[],bows:[]}; // Active only in the QA harness.
+const qaTrace={routes:[],actions:[],frames:[],bows:[],crossings:[]}; // Active only in the QA harness.
 const trace=(what)=>{if(testMode)qaTrace.actions.push(what);};
 const qaMode=new URLSearchParams(location.search).get("qa");
 const testMode=qaMode==="1"||qaMode==="motion", fastMotion=qaMode==="motion";
@@ -40,7 +40,11 @@ function record(){
  saved[state.role]={total:rs.length,first:rs.filter(x=>!x.retries&&!x.hint).length,mode:state.mode,at:new Date().toISOString()};
  try{localStorage.setItem(storageKey,JSON.stringify(saved))}catch{}
 }
-function stop(){moveSeq++;cancelAnimationFrame(raf);clearTimeout(state.tid);}
+let crossingAltar=false;
+function stop(){
+ moveSeq++;cancelAnimationFrame(raf);clearTimeout(state.tid);
+ if(crossingAltar){crossingAltar=false;visual.bow=0;}
+}
 function art(){
  renderArt(pos.x,pos.y,{...visual,showRoute,showPriest:state.view==="run"&&lesson()?.stage!=="Before Mass"});
 }
@@ -125,16 +129,55 @@ function renderPins(){
  });placePins();
 }
 function walk(k,done){
- stop();const here=moveSeq, path=route(node,k), first=WAY[node];
+ stop();
+ const path=route(node,k),here=moveSeq;
+ if(testMode)qaTrace.routes.push({id:state.view==="run"?lesson().id:null,path:[...path]});
+ const prop=visual.chapter?.held??visual.prop;
+ // Processional reverences have their own cue; never add a waist bow with a cross or lit candle.
+ const at=visual.procession||prop==="cross"||prop==="candle"?-1:altarCrossingIndex(path);
+ if(at<0){walkSegment(path,here,done);return;}
+ const direction=path[at+1]==="eastAltar"?"right":"left";
+ const signal=(phase)=>{
+  if(testMode)qaTrace.crossings.push({id:state.view==="run"?lesson().id:null,phase,direction,x:pos.x,y:pos.y,facing:visual.facing,bow:visual.bow,stride:visual.stride});
+ };
+ const instant=testMode&&!fastMotion;
+ const still=walkMotionOff();
+ const pause=(ms,callback)=>{
+  if(instant){callback();return;}
+  state.tid=setTimeout(()=>{if(here===moveSeq)callback();},fastMotion?ms/4:ms);
+ };
+ walkSegment(path.slice(0,at+1),here,()=>{
+  const mapHelp=$("#mapHelp"),previous=mapHelp.textContent;
+  crossingAltar=true;visual.facing="up";
+  const cue="Face the altar and bow from the waist.";
+  set(mapHelp,cue);say(cue);
+  if(state.view==="chapter")chapter.log.push({event:"bow",at:"center"});
+  signal("stop");art();
+  function resume(){
+   crossingAltar=false;visual.bow=0;visual.facing=direction;
+   if(mapHelp.textContent===cue)set(mapHelp,previous);
+   signal("continue");art();
+   walkSegment(path.slice(at),here,done);
+  }
+  let loggedPeak=false;
+  pause(250,()=>prayGesture("body",()=>{
+   // In Less motion, let the player read the cue alongside a still pose.
+   if(still){pause(1150,resume);return;}
+   pause(180,resume);
+  },{onPose:amount=>{if(!loggedPeak&&amount>.95){loggedPeak=true;signal("bow");}}}));
+ });
+}
+function walkMotionOff(){return (typeof chapterMotionOff==="function"&&chapterMotionOff())||((reduced.matches||testMode)&&!fastMotion);}
+function walkSegment(path,here,done){
+ const k=path.at(-1),first=WAY[path[0]];
  const from={...pos};
  const way=[{...from,key:null}];
  if(Math.hypot(from.x-first.x,from.y-first.y)>.001)way.push({...first,key:node});
  way.push(...path.slice(1).map(key=>({...WAY[key],key})));
- if(testMode)qaTrace.routes.push({id:state.view==="run"?lesson().id:null,path:[...path]});
  function finish(){
   const last=WAY[k];node=k;Object.assign(pos,last);visual.stride=0;art();done();
  }
- if(way.length<2||(typeof chapterMotionOff==="function"&&chapterMotionOff())||(reduced.matches&&!fastMotion)||(testMode&&!fastMotion)){finish();return;}
+ if(way.length<2||walkMotionOff()){finish();return;}
  const stair=new Set(["lower","middle","upper","landing"]);
  const len=way.slice(1).map((a,i)=>Math.max(stair.has(a.key)&&stair.has(way[i].key)?33:0,Math.hypot(a.x-way[i].x,a.y-way[i].y)));
  const total=len.reduce((a,b)=>a+b,0), start=performance.now(),dur=fastMotion?Math.max(70,total*.39):Math.max(170,total*2.55);
@@ -163,7 +206,7 @@ const poseKey={head:"head",body:"bow",knee:"knee"};
 function prayGesture(kind,done,{hold=false,priest=false,onPose=()=>{}}={}){
  const prop=poseKey[kind];
  visual.head=visual.bow=visual.knee=visual.priestKnee=0;
- if((typeof chapterMotionOff==="function"&&chapterMotionOff())||((reduced.matches||testMode)&&!fastMotion)){
+ if(walkMotionOff()){
   visual[prop]=1;if(priest)visual.priestKnee=1;art();onPose(1);done();return;
  }
  const start=performance.now(),here=moveSeq;
@@ -191,7 +234,7 @@ function focusVisible(el){
  if(top<0||bottom>innerHeight)el.scrollIntoView({block:"nearest",behavior:"instant"});
 }
 function choosePlace(k,fromMap=false){
- if(!LOC[k])return;
+ if(!LOC[k]||crossingAltar)return;
  if(state.view==="home"||state.view==="end"){setWalkRoute(route(node,k));state.selected=k;renderPins();set($("#mapHelp"),LOC[k].name+" · choose another station to explore");say(LOC[k].name);walk(k,()=>{});return;}
  if(state.stage!=="travel")return;
  if(k!==lesson().spot){

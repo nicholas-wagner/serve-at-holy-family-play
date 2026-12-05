@@ -29,6 +29,15 @@ function route(from,to){
  const path=[];for(let k=to;k!=null;k=parent[k])path.push(k);
  return path.reverse();
 }
+// A lateral crossing passes through the center on the front sanctuary lane.
+// Arriving from the aisle or turning at the center to serve is not a crossing.
+function altarCrossingIndex(path){
+ return path.findIndex((key,i)=>{
+  if(key!=="center")return false;
+  const a=path[i-1],b=path[i+1];
+  return (a==="westFamily"&&b==="eastAltar")||(a==="eastAltar"&&b==="westFamily");
+ });
+}
 function approach(id,spot){
  if(id==="cexit")return ["candle",spot];
  if(id==="xexit")return ["sac",spot];
