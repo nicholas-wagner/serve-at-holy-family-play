@@ -140,6 +140,60 @@ function buildScene(){
  table(650,627,73);for(const x of [657,673,693])oval("#d9c59a",x,588,4,2);
  const g=c.createRadialGradient(480,294,215,480,325,580);g.addColorStop(0,"#14152100");g.addColorStop(1,"#17121fb0");fill(g,0,0,960,640);
 }
+// One head model for the map sprites and the larger gesture illustrations.
+// Coordinates are in neck space. The side view mirrors around the same pivot.
+function actorHead(x,y,s,facing,kind="server"){
+ const adult=kind==="priest"||kind==="deacon";
+ const hair=kind==="priest"?"#55483c":kind==="deacon"?"#625348":"#483629";
+ const hairLight=kind==="priest"?"#8b7966":kind==="deacon"?"#978474":"#79583f";
+ function form(color,start,segments){
+  c.beginPath();c.moveTo(...start);
+  for(const p of segments) p.length===2?c.lineTo(...p):c.bezierCurveTo(...p);
+  c.closePath();c.fillStyle=color;c.fill();
+ }
+ function ink(color,start,curve,width){
+  c.beginPath();c.moveTo(...start);c.bezierCurveTo(...curve);
+  c.lineWidth=width;c.lineCap="round";c.strokeStyle=color;c.stroke();
+ }
+ c.save();c.translate(x,y);c.scale(s,s);
+ const profile=facing==="left"||facing==="right";
+ if(facing==="left")c.scale(-1,1);
+ const skin=grad(-10,-18,10,-4,[[0,"#efc19a"],[.53,"#dba580"],[1,"#bc8264"]]);
+ // Neck connects the silhouette to the alb, including when the head nods.
+ form("#b58062",[-4,-8],[[-3,-3,-4,-1,-5,0],[5,0],[4,-2,4,-5,4,-8]]);
+ if(facing==="up"){
+  oval("#c38c6e",-9,-10,1.9,2.8);oval("#c38c6e",9,-10,1.9,2.8);
+  form(hair,[-9,-8],[[-11,-12,-12,-19,-8,-23],[-4,-27,3,-27,8,-23],[12,-20,11,-14,9,-8],[6,-8,4,-5,0,-5],[-4,-5,-7,-8,-9,-8]]);
+  ink(hairLight,[-8,-18],[-5,-24,1,-26,6,-23],1.25);
+  ink("#ffffff20",[-6,-13],[-5,-17,-2,-18,0,-18],.65);
+ }else if(profile){
+  form(skin,[-8,-16],[[-8,-23,0,-26,6,-22],[9,-20,8,-17,8.5,-14],[9,-12,11,-11,10.3,-10],[9.7,-9.2,8.7,-9.6,8.4,-9],[8.1,-7.1,8.4,-5.2,6.5,-4.5],[3,-2.8,-1,-4.5,-4,-7],[-7,-9,-9,-13,-8,-16]]);
+  form(hair,[-7,-8],[[-11,-11,-12,-18,-8.8,-22.1],[-5.6,-26.4,1.6,-27,5.9,-24.2],[8.1,-23.3,9.4,-21.5,8.6,-19.6],[7.2,-19.4,5.8,-20.4,4.1,-21.2],[2.4,-19,-.3,-17.6,-2.6,-16.7],[-2.9,-14,-3.3,-12,-4.8,-11.2],[-5.1,-9.2,-5.7,-8.4,-7,-8]]);
+  ink(hairLight,[-8.7,-18.7],[-7.4,-22.4,-2.9,-24.8,2.8,-24],1.3);
+  oval("#cf9674",-3.6,-12.3,2.1,2.85);
+  ink("#9a664d",[-4.4,-11.3],[-4.8,-13.1,-3.6,-14,-2.9,-12.5],.65);
+  ink("#855e48",[3.8,-16.3],[4.9,-16.9,6.1,-16.9,6.7,-16.5],.74);
+  ink("#4d392c",[4.25,-14.5],[5,-15,5.9,-15.1,6.45,-14.6],.86);
+  oval("#4d392c",5.55,-14.05,.57,.71);
+  ink("#8d5949",[5.65,-7.25],[6.5,-7.1,7.2,-7.35,7.85,-7.5],.69);
+ }else{
+  oval("#c58d6d",-9,-11.6,2.15,3);oval("#bd8063",9,-11.6,2,2.9);
+  form(skin,[-9,-16],[[-9,-23,-4,-25,0,-25],[6,-25,10,-21,9.6,-15],[9.5,-10,8,-6,5,-4.6],[2,-2.9,-2.7,-3,-5.2,-5],[-8,-6.9,-9.2,-10.8,-9,-16]]);
+  form(hair,[-9.2,-11],[[-11,-14,-11,-20,-8.4,-23],[-5.8,-26.2,-1.8,-26.9,1.9,-26.2],[6.5,-26.2,10.5,-22.9,10.5,-18.4],[10.8,-15,9.7,-12.9,9.1,-11.5],[8.5,-13.9,8.1,-16.2,8,-18.5],[6.1,-18.7,3.8,-19.4,2.8,-21.1],[-.3,-18.6,-4,-17.5,-7.6,-17.7],[-7.7,-15.3,-8.6,-12.6,-9.2,-11]]);
+  ink(hairLight,[-8.4,-20.2],[-6.1,-24,-2,-25,2.4,-24.4],1.2);
+  for(const side of [-1,1]){
+   c.save();c.scale(side,1);
+   ink("#875e46",[2.6,-15.4],[3.5,-16,5,-16,5.9,-15.45],.78);
+   ink("#523a2f",[2.8,-13.35],[3.65,-13.9,4.85,-13.9,5.65,-13.4],.87);
+   oval("#523a2f",4.23,-12.98,.58,.71);
+   c.restore();
+  }
+  ink("#ad7558",[.15,-12.6],[.1,-11.8,-.75,-10.25,-.28,-9.8],.72);
+  ink("#925d4a",[-2.15,-7.2],[-.9,-6.7,.95,-6.7,2.15,-7.32],.77);
+  if(adult)ink("#bd896c",[-2,-5.7],[-1,-5.55,1,-5.55,2,-5.7],.45);
+ }
+ c.restore();
+}
 function actor(x,y,kind,{prop="",head=0,bow=0,knee=0,facing="down",stride=0,phase=0,seated=false,gesture="",uncapped=false,handles=false}={}){
  const size=.68+y/1350;const s=size;
  oval("#1d211b75",x+4,y+3,22*s,7*s);
@@ -169,14 +223,7 @@ function actor(x,y,kind,{prop="",head=0,bow=0,knee=0,facing="down",stride=0,phas
  }
  c.save();c.translate(bow*14*s,(head*3+bow*5+knee*25+(seated?15:0))*s-Math.abs(foot)*.7);
  if(head){c.translate(x,y-53*s);c.rotate(head*(facing==="left"?-.43:.43));c.translate(-x,-y+53*s);}
- oval("#bd8c63",x,y-63*s,10*s,12*s);oval("#42382c",x,y-(facing==="up"?66:68)*s,10*s,(facing==="up"?10:7)*s);
- if(facing!=="up"){
-  const shift=facing==="left"?-3:facing==="right"?3:0,fx=x+shift*s;
-  oval("#d9a87e",fx,y-61*s,8*s,8.5*s);
-  if(facing!=="right")oval("#3d332a",fx-2.7*s,y-61.2*s,.9*s,.85*s);
-  if(facing!=="left")oval("#3d332a",fx+3*s,y-61.2*s,.9*s,.85*s);
-  line("#9d664e",[[fx-.7*s,y-55.5*s],[fx+2.6*s,y-55.6*s]],.68*s);
- }
+ actorHead(x,y-51*s,s,facing,kind);
  c.restore();
  if(!clergy&&kind!=="guest"&&facing!=="up"&&!bow&&!seated){line("#fff6da",[[x-13*s,y-40*s],[x-6*s,y-31*s],[x,y-36*s],[x+7*s,y-31*s],[x+13*s,y-40*s]],5*s);oval("#d1a47c",x,y-35*s,4*s,3*s);}
  if(prop==="candle"){line("#e7c584",[[x+15*s,y-14*s],[x+15*s,y-61*s]],2.2*s);oval("#ffd57f",x+15*s,y-66*s,2.5*s,4*s);}
@@ -283,9 +330,8 @@ function drawReverenceIcon(canvas,kind,amount=1,prop=""){
  line("#eee5ce",[[-3,-21],[-3,-12],[4,-10],[10,-15]],3.5);
  oval("#dcae83",10,-15,2.7,2.2);
  c.translate(0,-25);c.rotate(.68*nod);
- shape("#ddb18a",[[-4,-13],[3,-14],[6,-11],[6,-8],[9,-6],[6,-5],[6,-2],[2,0],[-3,-2],[-5,-7]]);
- shape("#534438",[[-5,-5],[-6,-10],[-4,-15],[2,-16],[6,-13],[6,-11],[1,-11],[-2,-9],[-3,-5]]);
- oval("#4d4638",4.5,-8,1,.8);c.restore();
+ actorHead(0,0,.65,"right");
+ c.restore();
  if(prop==="candle"||prop==="cross"){
   line("#dec18a",[[55,68],[55,prop==="cross"?6:17]],2.5);
   if(prop==="cross")line("#dec18a",[[48,14],[62,14]],2.7);
