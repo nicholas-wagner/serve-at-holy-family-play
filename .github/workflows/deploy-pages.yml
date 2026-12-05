@@ -29,7 +29,16 @@ jobs:
       - name: Stage playable files only
         run: |
           mkdir game-artifact
-          for name in index.html style.css polish.css content.js routes.js camera.js nave.js art.js game.js chapter-content.js girm.js discover.js chapter.js; do
+          files=(index.html style.css polish.css content.js routes.js camera.js nave.js art.js game.js chapter-content.js girm.js discover.js chapter.js)
+          # If any install asset is present, require the whole PWA set.
+          pwa=(favicon.svg icon-192.png icon-512.png icon-maskable-512.png manifest.webmanifest sw.js)
+          for name in "${pwa[@]}"; do
+            if [[ -e "$name" || -L "$name" ]]; then
+              files+=("${pwa[@]}")
+              break
+            fi
+          done
+          for name in "${files[@]}"; do
             test -f "$name" && test ! -L "$name" || exit 1
             cp -- "$name" game-artifact/
           done
