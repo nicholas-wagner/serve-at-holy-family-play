@@ -140,7 +140,9 @@ function walk(k,done){
  // Processional reverences have their own cue; never add a waist bow with a cross or lit candle.
  const at=visual.procession||prop==="cross"||prop==="candle"?-1:altarCrossingIndex(path);
  if(at<0){walkSegment(path,here,done);return;}
- const bowAt=path[at],direction=walkingFacing(WAY[bowAt],WAY[path[at+1]]);
+ const bowAt=path[at],nextPoint=WAY[path[at+1]];
+ // At a destination bow, stay facing the altar after standing upright.
+ const direction=nextPoint?walkingFacing(WAY[bowAt],nextPoint):"up";
  const signal=(phase)=>{
   if(testMode)qaTrace.crossings.push({id:state.view==="run"?lesson().id:null,at:bowAt,phase,direction,x:pos.x,y:pos.y,facing:visual.facing,bow:visual.bow,stride:visual.stride});
  };

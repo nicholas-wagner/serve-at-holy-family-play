@@ -29,17 +29,23 @@ function route(from,to){
  const path=[];for(let k=to;k!=null;k=parent[k])path.push(k);
  return path.reverse();
 }
-// Reverence points are on the walk itself: the front sanctuary lane or the
-// front of the main aisle when taking the lower route to the side door.
-const ALTAR_PASSAGES={
- center:["westFamily","eastAltar"],
- aisle:["back","sideAisle"]
-};
+// Bow at the marked point on the path, not at a detour to the altar.
+// The sanctuary center connects either side to each other or to the stairs.
+// At the foot of the stairs, entering or leaving via the side aisle also
+// counts, including when the center-aisle station is the start or destination.
+const SANCTUARY_APPROACH={westFamily:"west",missalLane:"west",eastAltar:"east",landing:"nave"};
 function altarCrossingIndex(path){
+ const sanctuary=path.findIndex((key,i)=>{
+  if(key!=="center")return false;
+  const before=SANCTUARY_APPROACH[path[i-1]],after=SANCTUARY_APPROACH[path[i+1]];
+  return before&&after&&before!==after;
+ });
+ if(sanctuary>=0)return sanctuary; // At most one bow per pass.
  return path.findIndex((key,i)=>{
-  if(!Object.hasOwn(ALTAR_PASSAGES,key))return false;
-  const [a,b]=ALTAR_PASSAGES[key];
-  return (path[i-1]===a&&path[i+1]===b)||(path[i-1]===b&&path[i+1]===a);
+  if(key!=="aisle")return false;
+  const before=path[i-1],after=path[i+1];
+  const mainAisle=leg=>leg===undefined||leg==="back"||leg==="lower";
+  return (before==="sideAisle"&&mainAisle(after))||(after==="sideAisle"&&mainAisle(before));
  });
 }
 function approach(id,spot){
