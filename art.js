@@ -202,15 +202,29 @@ function actor(x,y,kind,{prop="",head=0,bow=0,knee=0,facing="down",stride=0,phas
  c.save();c.translate(0,(-knee*6-Math.abs(foot)*.7)*s);
  if(seated){c.translate(x,y);c.scale(1,.77);c.translate(-x,-y);}
  if(knee){c.translate(x,y);c.scale(1,1-knee*.45);c.translate(-x,-y);}
- if(bow){c.translate(x,y-23*s);c.rotate(.66*bow);c.translate(-x,-y+23*s);}
+ // The camera is above the sanctuary. Front/back bows move in depth;
+ // only a true side view leans sideways on the screen.
+ const profile=facing==="left"||facing==="right",sign=facing==="left"?-1:1;
+ const belt=y-25*s, tilt=sign*.86*bow, squash=1-.43*bow;
+ const bend=(dx,dy)=>{
+  if(dy>=-25||!bow)return [x+dx*s,y+dy*s];
+  const arm=(dy+25)*s;
+  return profile?[x+dx*s-arm*Math.sin(tilt),belt+arm*Math.cos(tilt)]
+   :[x+dx*s,belt+arm*squash];
+ };
+ const robe=points=>points.map(([dx,dy])=>bend(dx,dy));
  const textile=grad(x-20*s,y,x+21*s,y,[[0,clergy?cleric:kind==="guest"?"#365761":"#84968f"],[.51,kind==="guest"?"#76a3aa":"#fff0d2"],[.79,kind==="guest"?"#528089":"#e5d6b9"],[1,kind==="guest"?"#2f515a":"#979d8a"]]);
- shape(textile,[[x-10*s,y-52*s],[x+9*s,y-52*s],[x+15*s,y-43*s],[x+18*s,y-5*s],[x+9*s,y],[x-9*s,y],[x-18*s,y-5*s],[x-15*s,y-42*s]]);
- line("#f4e7c771",[[x-9*s,y-48*s],[x-13*s,y-39*s],[x-16*s,y-11*s]],.9*s);
- line("#68645165",[[x+11*s,y-40*s],[x+11*s,y-13*s],[x+14*s,y-4*s]],.85*s);
- line("#fff1d450",[[x-6*s,y-41*s],[x-6*s,y-11*s],[x-8*s,y-3*s]],.85*s);
- line("#625f5254",[[x+4*s,y-45*s],[x+3*s,y-8*s]],.75*s);
- if(clergy){shape(kind==="deacon"?"#51725d":"#9a7d45",[[x-7*s,y-51*s],[x+7*s,y-51*s],[x+9*s,y-4*s],[x-8*s,y-4*s]]);line("#eed18d",[[x,y-46*s],[x,y-12*s]],1.8*s);}
+ shape(textile,robe([[-10,-52],[9,-52],[15,-43],[13,-25],[18,-5],[9,0],[-9,0],[-18,-5],[-13,-25],[-15,-42]]));
+ line("#f4e7c771",robe([[-9,-48],[-13,-39],[-12,-25],[-16,-11]]),.9*s);
+ line("#68645165",robe([[11,-40],[11,-25],[11,-13],[14,-4]]),.85*s);
+ line("#fff1d450",robe([[-6,-41],[-6,-25],[-6,-11],[-8,-3]]),.85*s);
+ line("#625f5254",robe([[4,-45],[3,-25],[3,-8]]),.75*s);
+ if(clergy){shape(kind==="deacon"?"#51725d":"#9a7d45",robe([[-7,-51],[7,-51],[8,-25],[9,-4],[-8,-4],[-7,-25]]));line("#eed18d",robe([[0,-46],[0,-25],[0,-12]]),1.8*s);}
  else{line("#8b7951",[[x-12*s,y-25*s],[x+13*s,y-25*s]],2*s);line("#aaa68b",[[x+5*s,y-22*s],[x+7*s,y-2*s]],.8*s);}
+ if(!clergy&&kind!=="guest"&&facing!=="up"&&!seated&&!gesture&&!prop){
+  line("#fff6da",robe([[-13,-40],[-7,-32],[0,-36],[7,-32],[13,-40]]),4.7*s);
+  oval("#d1a47c",...bend(0,-35),3.3*s,2.5*s);
+ }
  c.restore();
  if(knee>.02){
   const dir=facing==="left"?-1:1;
@@ -221,11 +235,12 @@ function actor(x,y,kind,{prop="",head=0,bow=0,knee=0,facing="down",stride=0,phas
  }else{
   oval("#322e24",x-7*s,y+foot,5*s,2.5*s);oval("#322e24",x+7*s,y-foot,5*s,2.5*s);
  }
- c.save();c.translate(bow*14*s,(head*3+bow*5+knee*25+(seated?15:0))*s-Math.abs(foot)*.7);
- if(head){c.translate(x,y-53*s);c.rotate(head*(facing==="left"?-.43:.43));c.translate(-x,-y+53*s);}
- actorHead(x,y-51*s,s,facing,kind);
+ const [neckX,neckY]=bend(0,-51);
+ c.save();c.translate(neckX,neckY+(knee*25+(seated?15:0))*s-Math.abs(foot)*.7);
+ if(profile)c.rotate(tilt+sign*.29*head);
+ else c.scale(1,1-.12*head-.14*bow);
+ actorHead(0,0,s,facing,kind);
  c.restore();
- if(!clergy&&kind!=="guest"&&facing!=="up"&&!bow&&!seated){line("#fff6da",[[x-13*s,y-40*s],[x-6*s,y-31*s],[x,y-36*s],[x+7*s,y-31*s],[x+13*s,y-40*s]],5*s);oval("#d1a47c",x,y-35*s,4*s,3*s);}
  if(prop==="candle"){line("#e7c584",[[x+15*s,y-14*s],[x+15*s,y-61*s]],2.2*s);oval("#ffd57f",x+15*s,y-66*s,2.5*s,4*s);}
  if(prop==="cross"){line("#ad874a",[[x+15*s,y-14*s],[x+15*s,y-84*s]],3*s);line("#dcb674",[[x+6*s,y-74*s],[x+24*s,y-74*s]],3*s);}
  if(prop==="book"&&!gesture){chObject("book",x+12*s,y-33*s,s*.8);}
@@ -309,12 +324,44 @@ function drawCruetHandoff(canvas,kind){
  line("#f3e8c9",[[105,18],[106,29]],2);
  c.restore();c=previous;
 }
+// Side-view teaching pose: both feet stay planted. A head bow turns only
+// the neck; a profound bow takes the neck, shoulders, and folded hands with the torso.
+function drawProfileBow(nod,waist,prop){
+ line("#657260",[[12,75],[83,75]],1);
+ const legs=grad(29,60,50,60,[[0,"#aeb19e"],[.6,"#f0e5ce"],[1,"#c8c1ab"]]);
+ line("#403d34",[[40,73],[48,73]],3.5);line("#494439",[[35,74],[43,74]],3.6);
+ shape(legs,[[35,43],[46,43],[47,55],[49,70],[39,71],[30,69],[33,55]]);
+ line("#b0aa92",[[39,51],[36,67]],.75);
+ c.save();c.translate(40,46);c.rotate(.94*waist);
+ const silk=grad(-9,-15,9,-12,[[0,"#a6ab97"],[.55,"#f5ead1"],[1,"#d6cbb0"]]);
+ shape(silk,[[-5,-26],[4,-26],[8,-21],[8,-9],[5,0],[0,3],[-6,0],[-8,-14],[-8,-21]]);
+ line("#f4ecd4",[[-5,-22],[-6,-16],[-5,-5]],1.1);
+ line("#b19a63",[[-5,-1],[5,-2]],1.6);
+ line("#b5b29b",[[2,-20],[5,-11],[10,-13]],5.4);
+ line("#eee3c8",[[2,-20],[5,-11],[10,-13]],3.7);
+ if(!prop)oval("#dbaa82",10.3,-13.9,2.6,1.9);
+ c.save();c.translate(.6,-25);c.rotate(.31*nod);
+ actorHead(0,0,.73,"right");c.restore();
+ c.restore();
+ // Candle and processional cross stay upright during the head bow.
+ if(prop==="candle"||prop==="cross"){
+  line("#93764d",[[51,69],[51,prop==="cross"?8:18]],2.8);
+  line("#e4c990",[[51,66],[51,prop==="cross"?8:18]],1.35);
+  if(prop==="cross")line("#e4c990",[[44.5,16],[57.5,16]],2.35);
+  else{line("#f8ead0",[[51,21],[51,13]],3.9);oval("#ffcf78",51,9,1.8,3);}
+  oval("#dbaa82",50.8,32.3,2.75,1.95);
+ }
+}
 // Right-side profile. The hip, neck and near knee each have a distinct pivot.
 function drawReverenceIcon(canvas,kind,amount=1,prop=""){
  const previous=c;c=canvas.getContext("2d");
  const w=canvas.width,h=canvas.height,scale=Math.min(w/94,h/84);
  c.clearRect(0,0,w,h);c.save();c.translate((w-94*scale)/2,(h-84*scale)/2);c.scale(scale,scale);
- const kneel=kind==="knee"?amount:0, waist=kind==="body"?amount:0, nod=kind==="head"?amount:0;
+ if(kind==="head"||kind==="body"){
+  drawProfileBow(kind==="head"?amount:0,kind==="body"?amount:0,prop);
+  c.restore();c=previous;return;
+ }
+ const kneel=amount;
  const hipY=46+13*kneel,frontX=45+17*kneel,nearKnee=60+11*kneel,heel=37-17*kneel;
  line("#657260",[[12,75],[82,75]],1);
  // The far (left) foot stays planted. The near (right) shin folds back to the floor.
@@ -323,13 +370,13 @@ function drawReverenceIcon(canvas,kind,amount=1,prop=""){
  line("#eee3c9",[[38,hipY],[38,nearKnee],[heel,71]],7);
  line("#48463b",[[heel-3,72],[heel+3,73]],4);
  shape("#e0d6bc",[[34,hipY-3],[46,hipY-3],[frontX+3,60-5*kneel],[40,nearKnee+2],[31,nearKnee]],"#aaa78f",1);
- c.save();c.translate(40,hipY);c.rotate(.95*waist);
+ c.save();c.translate(40,hipY);
  shape("#ede5ce",[[-6,-25],[4,-26],[8,-19],[7,0],[4,4],[-8,3],[-8,-15]],"#a6aa94",1);
  line("#ad9767",[[-7,-2],[6,-2]],2);
  line("#c3bfa8",[[-3,-21],[-3,-11],[4,-8],[10,-14]],5);
  line("#eee5ce",[[-3,-21],[-3,-12],[4,-10],[10,-15]],3.5);
  oval("#dcae83",10,-15,2.7,2.2);
- c.translate(0,-25);c.rotate(.68*nod);
+ c.translate(0,-25);
  actorHead(0,0,.65,"right");
  c.restore();
  if(prop==="candle"||prop==="cross"){

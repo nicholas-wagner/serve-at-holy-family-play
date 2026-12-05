@@ -158,23 +158,24 @@ function travel(places,done,onArrival=()=>{}){
  leg();
 }
 const poseKey={head:"head",body:"bow",knee:"knee"};
-function prayGesture(kind,done,{hold=false,priest=false}={}){
+function prayGesture(kind,done,{hold=false,priest=false,onPose=()=>{}}={}){
  const prop=poseKey[kind];
  visual.head=visual.bow=visual.knee=visual.priestKnee=0;
  if((typeof chapterMotionOff==="function"&&chapterMotionOff())||((reduced.matches||testMode)&&!fastMotion)){
-  visual[prop]=1;if(priest)visual.priestKnee=1;art();done();return;
+  visual[prop]=1;if(priest)visual.priestKnee=1;art();onPose(1);done();return;
  }
  const start=performance.now(),here=moveSeq;
- const duration=fastMotion?(priest?360:240):(priest?1450:1040);
+ const duration=fastMotion?(priest?360:240):(priest?1450:kind==="head"?760:kind==="body"?1150:1040);
+ const ease=x=>{const f=Math.max(0,Math.min(1,x));return f*f*(3-2*f);};
  function frame(now){
   if(here!==moveSeq)return;
   const t=Math.max(0,Math.min(1,(now-start)/duration));
   const after=priest?Math.max(0,(t-.39)/.61):t;
-  const dip=hold?Math.min(1,after*2):Math.min(1,Math.max(0,Math.min(after*3,(1-after)*3)));
+  const dip=hold?ease(after/.67):ease(after/.38)*ease((1-after)/.39);
   visual[prop]=dip;
   if(priest)visual.priestKnee=Math.sin(Math.PI*Math.min(1,t/.83));
   if(fastMotion&&priest)qaTrace.bows.push({head:visual.head,bow:visual.bow,prop:visual.prop,facing:visual.facing,priest:visual.priestKnee});
-  art();if(t<1)raf=requestAnimationFrame(frame);else done();
+  art();onPose(dip);if(t<1)raf=requestAnimationFrame(frame);else done();
  }
  raf=requestAnimationFrame(frame);
 }

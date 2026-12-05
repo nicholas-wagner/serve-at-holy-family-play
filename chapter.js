@@ -140,7 +140,7 @@ function enterChapterStep(){
   visual.lit=l.id!=="rev-tab";
   const p={...WAY.priestAisle,y:414};
   Object.assign(chapter.scene,{reverence:true,reverenceTarget:l.target,priestXY:p,priestFacing:"up",assemblySeated:false,seated:false,held:l.prop});
-  chapter.nextReverence=false;
+  chapter.nextReverence=false;chapter.reverenceMotion=null;
  }
  Object.assign(chapter.scene,before);
  chapter.log.push({event:"cue",id:l.id,held:chapter.scene.held});
@@ -159,10 +159,9 @@ function chapterMove(to,done){
   ((WAY[node].x>482&&WAY[to].x<482)||(WAY[node].x<482&&WAY[to].x>482));
  if(!stridesAcross){walk(to,done);return;}
  walk("center",()=>{
-  chapter.log.push({event:"bow",at:"center"});visual.facing="up";visual.bow=.9;art();
+  chapter.log.push({event:"bow",at:"center"});visual.facing="up";
   say("Bow when crossing the altar.");
-  const resume=()=>{visual.bow=0;walk(to,done);};
-  if(testMode||reduced.matches||chapterMotionOff())resume();else state.tid=setTimeout(resume,430);
+  prayGesture("body",()=>{visual.bow=0;walk(to,done);});
  });
 }
 function seeChapterStep(){
@@ -176,7 +175,7 @@ function restoreChapterStep(){
  chapter.scene=d.snapshot;visual.chapter=chapter.scene;Object.assign(visual,d.mood);
  node=d.node;Object.assign(pos,d.pos);
  setWalkRoute(d.route);
- chapter.demo=null;chapter.locked=false;chapter.feedback="";
+ chapter.demo=null;chapter.locked=false;chapter.feedback="";chapter.reverenceMotion=null;
  chapter.summary="";chapter.hinted=false;
  renderChapter(true);say("Your turn. "+currentCh().cue);
 }
@@ -191,6 +190,7 @@ function takeChapterAction(k,source="panel"){
   return;
  }
  chapter.locked=true;chapter.feedback="";chapter.summary="";chapter.scene.seated=false;
+ if(l.gesture&&c.k!=="knee")chapter.reverenceMotion={kind:c.k,amount:0};
  const placement=l.id==="tray"?"missalPost":l.id==="other-chalices"?(chapter.deacon?"deaconPost":"chalicePost"):null;
  if(c.go){
   const path=routeThrough(node,placement?[c.go,placement]:[c.go]);
@@ -215,7 +215,19 @@ function takeChapterAction(k,source="panel"){
   if(source==="map"&&!dialog.open)focusVisible(panel.querySelector("h2"));
  }
  function afterGo(){
-  if(l.gesture){prayGesture(c.k,commit,{hold:true});return;}
+  if(l.gesture){
+   prayGesture(c.k,()=>{
+    chapter.reverenceMotion=null;
+    commit();
+   },{hold:true,onPose:amount=>{
+    const motion=chapter.reverenceMotion;
+    if(!motion)return;
+    motion.amount=amount;
+    const canvas=panel.querySelector(".gesture-closeup canvas");
+    if(canvas)drawReverenceIcon(canvas,motion.kind,amount,chapter.scene.held);
+   }});
+   return;
+  }
   if(placement){
    chapter.scene.held=l.id==="tray"?"tray":"other";art();
    chapterMove(placement,()=>{chapter.scene.held="";commit();});return;
@@ -282,10 +294,10 @@ function showChapterKey(parent){
  });
 }
 const gestureDetail={head:"Lower only your head",body:"Bend from your waist",knee:"Right knee to the floor"};
-function showGestureCloseup(parent,kind,prop){
+function showGestureCloseup(parent,kind,prop,amount=1){
  const box=add(parent,"div","chapter-closeup gesture-closeup");
  const icon=add(box,"canvas");icon.width=188;icon.height=168;icon.setAttribute("aria-hidden","true");
- drawReverenceIcon(icon,kind,1,prop);
+ drawReverenceIcon(icon,kind,amount,prop);
  const desc=add(box,"div");add(desc,"strong","",reverenceNames[kind]);
  add(desc,"small","",kind==="head"&&prop?"Lower your head and keep the "+(prop==="cross"?"cross":"candle")+" upright.":gestureDetail[kind]+".");
 }
@@ -370,6 +382,7 @@ function renderChapter(focus){
  if(l.before.gesture==="stop")showStopCloseup(panel);
  if(l.id==="handles")showCruetCloseup(panel,s.held);
  if(l.gesture&&(chapter.nextReverence||chapter.demo?.ready))showGestureCloseup(panel,l.right,s.held);
+ else if(chapter.reverenceMotion)showGestureCloseup(panel,chapter.reverenceMotion.kind,s.held,chapter.reverenceMotion.amount);
  if(chapter.feedback)add(panel,"p","feedback try",chapter.feedback);
  if(!chapter.locked)chapterChoices(panel,l);
  if(chapter.summary)add(panel,"p","chapter-note",chapter.summary);
